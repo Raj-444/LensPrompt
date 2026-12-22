@@ -368,6 +368,39 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Productivity (Pomodoro & Next Event)") {
+                Toggle("Enable Productivity Module", isOn: Binding(
+                    get: { preferences.productivityModuleEnabled },
+                    set: { notchEngine.setProductivityModuleEnabled($0) }
+                ))
+                .accessibilityHint("Shows either a Pomodoro timer or a read-only countdown to your next calendar event in the notch")
+
+                if preferences.productivityModuleEnabled {
+                    Picker("Compact notch item", selection: Binding(
+                        get: { notchEngine.productivityEngine.activeItem },
+                        set: { notchEngine.productivityEngine.selectItem($0) }
+                    )) {
+                        ForEach(ProductivityItemKind.allCases, id: \.self) { item in
+                            Text(item.label).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    if let message = notchEngine.productivityEngine.calendarPermission.userMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Button("Open Calendar Privacy Settings") {
+                            notchEngine.productivityEngine.openCalendarPrivacySettings()
+                        }
+                    }
+                }
+
+                Text("Off by default. Shows one compact item at a time in the notch when not reading. Calendar access is read-only and requested only when you select Next Event.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }

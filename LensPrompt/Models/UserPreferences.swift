@@ -178,6 +178,7 @@ final class UserPreferences {
         static let recognitionSensitivity = "lensprompt.recognitionSensitivity"
         static let handGesturesEnabled = "lensprompt.handGesturesEnabled"
         static let musicModuleEnabled = "lensprompt.musicModuleEnabled"
+        static let productivityModuleEnabled = "lensprompt.productivityModuleEnabled"
     }
 
     private let defaults: UserDefaults
@@ -280,6 +281,11 @@ final class UserPreferences {
         didSet { defaults.set(musicModuleEnabled, forKey: Keys.musicModuleEnabled) }
     }
 
+    /// Optional Productivity module: Pomodoro + next calendar event countdown (off by default).
+    var productivityModuleEnabled: Bool {
+        didSet { defaults.set(productivityModuleEnabled, forKey: Keys.productivityModuleEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -323,6 +329,7 @@ final class UserPreferences {
         self.recognitionSensitivity = min(max(storedSensitivity ?? 0.50, 0.35), 0.70)
         self.handGesturesEnabled = defaults.bool(forKey: Keys.handGesturesEnabled)
         self.musicModuleEnabled = defaults.bool(forKey: Keys.musicModuleEnabled)
+        self.productivityModuleEnabled = defaults.bool(forKey: Keys.productivityModuleEnabled)
     }
 
     func resetAppearanceToDefaults() {

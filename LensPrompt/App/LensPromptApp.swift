@@ -70,6 +70,10 @@ struct LensPromptApp: App {
                 notchEngine.setMusicModuleEnabled(!preferences.musicModuleEnabled)
             }
 
+            Button(preferences.productivityModuleEnabled ? "✓ Productivity" : "Productivity") {
+                notchEngine.setProductivityModuleEnabled(!preferences.productivityModuleEnabled)
+            }
+
             Menu("Mode: \(notchEngine.prompterMode.label)") {
                 ForEach(PrompterMode.allCases, id: \.self) { mode in
                     Button {

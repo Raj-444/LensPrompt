@@ -12,6 +12,7 @@ struct NotchOverlayView: View {
     let voiceTrackingEngine: VoiceTrackingEngine
     let handGestureEngine: HandGestureEngine
     let musicEngine: MusicEngine
+    let productivityEngine: ProductivityEngine
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
@@ -104,6 +105,12 @@ struct NotchOverlayView: View {
                         .padding(.top, 4)
                 }
 
+                if preferences.productivityModuleEnabled && !isPrompterActivelyReading {
+                    productivityNotchStrip
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                }
+
                 controlBar
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
@@ -139,9 +146,11 @@ struct NotchOverlayView: View {
         }
         .onAppear {
             musicEngine.setPrompterReading(isPrompterActivelyReading)
+            productivityEngine.setPrompterReading(isPrompterActivelyReading)
         }
         .onChange(of: isPrompterActivelyReading) { _, isReading in
             musicEngine.setPrompterReading(isReading)
+            productivityEngine.setPrompterReading(isReading)
         }
     }
 
@@ -856,6 +865,123 @@ struct NotchOverlayView: View {
 
         case .disabled:
             EmptyView()
+        }
+    }
+
+    // MARK: - Optional Productivity Strip (Strictly One Compact Item at a Time)
+
+    private var productivityNotchStrip: some View {
+        HStack(spacing: 8) {
+            Button {
+                productivityEngine.toggleActiveItem()
+            } label: {
+                Image(systemName: productivityEngine.activeItem == .pomodoro ? "timer" : "calendar.badge.clock")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 20, height: 20)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Switch to \(productivityEngine.activeItem.toggled.label)")
+            .accessibilityLabel("Switch productivity item")
+            .accessibilityValue(productivityEngine.activeItem.label)
+
+            if productivityEngine.activeItem == .pomodoro {
+                pomodoroCompactItem
+            } else {
+                calendarCompactItem
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var pomodoroCompactItem: some View {
+        Text(productivityEngine.pomodoro.phase.label)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.white.opacity(0.65))
+
+        Text(productivityEngine.pomodoro.formattedRemaining)
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .foregroundStyle(.white)
+            .accessibilityLabel("\(productivityEngine.pomodoro.phase.label) timer \(productivityEngine.pomodoro.formattedRemaining)")
+
+        Spacer(minLength: 4)
+
+        HStack(spacing: 4) {
+            Button {
+                productivityEngine.pomodoro.toggleStartPause()
+            } label: {
+                Image(systemName: productivityEngine.pomodoro.runState == .running ? "pause.fill" : "play.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(.white.opacity(0.16), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(productivityEngine.pomodoro.runState == .running ? "Pause Pomodoro" : "Start Pomodoro")
+
+            Button {
+                productivityEngine.pomodoro.reset()
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 20, height: 20)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reset Pomodoro")
+
+            Button {
+                productivityEngine.pomodoro.skipPhase()
+            } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 20, height: 20)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Skip to next Pomodoro phase")
+        }
+    }
+
+    @ViewBuilder
+    private var calendarCompactItem: some View {
+        if let message = productivityEngine.calendarPermission.userMessage {
+            Text(message)
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button("Open Settings") {
+                productivityEngine.openCalendarPrivacySettings()
+            }
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(.white, in: Capsule())
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open Calendar Privacy Settings")
+        } else if let event = productivityEngine.nextEvent {
+            Text(event.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.95))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Text(productivityEngine.countdownText)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color.accentColor)
+                .accessibilityLabel("Next event \(event.title) \(productivityEngine.countdownText)")
+        } else {
+            Text("No upcoming events today")
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.6))
+            Spacer()
         }
     }
 }

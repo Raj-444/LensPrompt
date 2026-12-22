@@ -14,6 +14,7 @@ final class NotchEngine {
     let voiceTrackingEngine = VoiceTrackingEngine()
     let handGestureEngine = HandGestureEngine()
     let musicEngine = MusicEngine()
+    let productivityEngine = ProductivityEngine()
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
@@ -62,6 +63,7 @@ final class NotchEngine {
         voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
         handGestureEngine.setEnabled(preferences.handGesturesEnabled)
         musicEngine.setEnabled(preferences.musicModuleEnabled)
+        productivityEngine.setEnabled(preferences.productivityModuleEnabled)
     }
 
     func setHandGesturesEnabled(_ enabled: Bool) {
@@ -72,6 +74,11 @@ final class NotchEngine {
     func setMusicModuleEnabled(_ enabled: Bool) {
         preferences.musicModuleEnabled = enabled
         musicEngine.setEnabled(enabled)
+    }
+
+    func setProductivityModuleEnabled(_ enabled: Bool) {
+        preferences.productivityModuleEnabled = enabled
+        productivityEngine.setEnabled(enabled)
     }
 
     func setPrompterMode(_ mode: PrompterMode) {
@@ -175,6 +182,7 @@ final class NotchEngine {
         isVisible = true
         handGestureEngine.setPrompterVisible(true)
         musicEngine.setPrompterVisible(true)
+        productivityEngine.setPrompterVisible(true)
     }
 
     func hide() {
@@ -184,6 +192,7 @@ final class NotchEngine {
         voiceTrackingEngine.stopTracking()
         handGestureEngine.setPrompterVisible(false)
         musicEngine.setPrompterVisible(false)
+        productivityEngine.setPrompterVisible(false)
         panel?.orderOut(nil)
         isVisible = false
     }
@@ -251,6 +260,7 @@ final class NotchEngine {
             voiceTrackingEngine: voiceTrackingEngine,
             handGestureEngine: handGestureEngine,
             musicEngine: musicEngine,
+            productivityEngine: productivityEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
             },
@@ -342,6 +352,7 @@ final class NotchEngine {
                 self?.voiceTrackingEngine.stopTracking()
                 self?.handGestureEngine.stopCamera()
                 self?.musicEngine.stopPolling()
+                self?.productivityEngine.stopAll()
             }
         }
     }

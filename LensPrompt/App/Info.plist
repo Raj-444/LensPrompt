@@ -24,6 +24,10 @@
 	<string>public.app-category.productivity</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>LensPrompt uses Apple Events to display the current track and control playback in Apple Music and Spotify.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>LensPrompt reads your upcoming calendar events to show a countdown to your next meeting in the notch.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>LensPrompt reads your upcoming calendar events to show a countdown to your next meeting in the notch.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>LensPrompt uses your camera on-device to recognize hand gestures for hands-free teleprompter control. Camera frames are processed in memory only and never saved or sent.</string>
 	<key>NSHumanReadableCopyright</key>

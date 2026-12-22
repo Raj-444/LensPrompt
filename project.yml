@@ -41,6 +41,8 @@ targets:
         NSSpeechRecognitionUsageDescription: "LensPrompt uses on-device speech recognition to match your spoken words with your script."
         NSCameraUsageDescription: "LensPrompt uses your camera on-device to recognize hand gestures for hands-free teleprompter control. Camera frames are processed in memory only and never saved or sent."
         NSAppleEventsUsageDescription: "LensPrompt uses Apple Events to display the current track and control playback in Apple Music and Spotify."
+        NSCalendarsFullAccessUsageDescription: "LensPrompt reads your upcoming calendar events to show a countdown to your next meeting in the notch."
+        NSCalendarsUsageDescription: "LensPrompt reads your upcoming calendar events to show a countdown to your next meeting in the notch."
     entitlements:
       path: LensPrompt/App/LensPrompt.entitlements
     settings:
