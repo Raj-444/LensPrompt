@@ -18,7 +18,7 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 | 6 | Productivity (Expanded) | `[x]` Done | 5 unit tests passing (`ProductivityModuleTests`) |
 | 7 | File Shelf (Expanded) | `[x]` Done | QuickLook, Finder actions, categories, favorites, search, missing-file handling (`FileShelfTests`) |
 | 8 | Music Controls (Expanded) | `[x]` Done | Artwork, playback progress, app badge, volume controls (`MusicModuleTests`) |
-| 9 | Clipboard Manager & System Monitor | `[ ]` Not started | — |
+| 9 | Clipboard Manager & System Monitor | `[x]` Done | 2 unit tests passing (`ClipboardAndSystemMonitorTests`) |
 | 10 | Calendar & Reminders + Weather | `[~]` Partial | Calendar countdown done; Reminders & WeatherKit pending |
 | 11 | Hand Gestures (Expanded) | `[~]` Foundation built | Palm, Swipe L/R, Thumb Up/Down done; Two-finger, Pinch, Fist, custom mapping pending |
 | 12 | Advanced AI (Optional / Future) | `[ ]` Not started | — |
@@ -87,8 +87,8 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 - [x] Album artwork (`AsyncImage`), playback progress bar, supported app badge, volume controls (`adjustVolume`)
 
 ### Phase 9 — Clipboard Manager & System Monitor
-- [ ] Clipboard Manager (user-controlled history, text/links, favorite snippets, search, delete, sensitive-content guard)
-- [ ] System Monitor (CPU, RAM, battery, network, storage via documented macOS APIs)
+- [x] Clipboard Manager (`ClipboardManagerEngine` + `ClipboardDashboardView`, concealed password-manager guard, links/favorites/search/clear)
+- [x] System Monitor (`SystemMonitorEngine`, CPU/RAM/Battery/Network/Storage via documented macOS APIs, zero idle CPU when disabled/reading)
 
 ### Phase 10 — Calendar & Reminders + Weather
 - [x] Upcoming calendar event countdown (EventKit)

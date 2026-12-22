@@ -24,6 +24,7 @@ struct DashboardView: View {
     @State private var renameDraft = ""
     @State private var isProductivityDashboardPresented = false
     @State private var isFileShelfDashboardPresented = false
+    @State private var isClipboardDashboardPresented = false
 
     private var filteredScripts: [Script] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -112,6 +113,12 @@ struct DashboardView: View {
             FileShelfDashboardView(
                 preferences: notchEngine.preferences,
                 fileShelfEngine: notchEngine.fileShelfEngine
+            )
+        }
+        .sheet(isPresented: $isClipboardDashboardPresented) {
+            ClipboardDashboardView(
+                preferences: notchEngine.preferences,
+                clipboardEngine: notchEngine.clipboardEngine
             )
         }
         .onAppear {
@@ -318,6 +325,34 @@ struct DashboardView: View {
                 .buttonStyle(.link)
                 .padding(.leading, 4)
             }
+
+            moduleToggleRow(
+                title: "Clipboard",
+                icon: "doc.on.clipboard",
+                isOn: Binding(
+                    get: { notchEngine.preferences.clipboardEnabled },
+                    set: { notchEngine.setClipboardEnabled($0) }
+                )
+            )
+            if notchEngine.preferences.clipboardEnabled {
+                Button {
+                    isClipboardDashboardPresented = true
+                } label: {
+                    Label("Open Clipboard History", systemImage: "list.clipboard")
+                        .font(.caption)
+                }
+                .buttonStyle(.link)
+                .padding(.leading, 4)
+            }
+
+            moduleToggleRow(
+                title: "System Monitor",
+                icon: "cpu",
+                isOn: Binding(
+                    get: { notchEngine.preferences.systemMonitorEnabled },
+                    set: { notchEngine.setSystemMonitorEnabled($0) }
+                )
+            )
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

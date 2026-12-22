@@ -18,6 +18,8 @@ struct NotchOverlayView: View {
     let musicEngine: MusicEngine
     let productivityEngine: ProductivityEngine
     let fileShelfEngine: FileShelfEngine
+    let clipboardEngine: ClipboardManagerEngine
+    let systemMonitorEngine: SystemMonitorEngine
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
@@ -168,10 +170,12 @@ struct NotchOverlayView: View {
         .onAppear {
             musicEngine.setPrompterReading(isPrompterActivelyReading)
             productivityEngine.setPrompterReading(isPrompterActivelyReading)
+            systemMonitorEngine.setPrompterReading(isPrompterActivelyReading)
         }
         .onChange(of: isPrompterActivelyReading) { _, isReading in
             musicEngine.setPrompterReading(isReading)
             productivityEngine.setPrompterReading(isReading)
+            systemMonitorEngine.setPrompterReading(isReading)
             onReadingStateChanged(isReading)
         }
     }
@@ -208,6 +212,10 @@ struct NotchOverlayView: View {
                 productivityNotchStrip
             case .fileShelf:
                 fileShelfStrip
+            case .clipboard:
+                clipboardNotchStrip
+            case .systemMonitor:
+                systemMonitorNotchStrip
             case .handGestures:
                 EmptyView()
             }
@@ -1346,6 +1354,82 @@ struct NotchOverlayView: View {
         .help("Drag \(item.fileName) out or right-click for actions")
         .accessibilityLabel(item.fileName)
         .accessibilityHint("Drag out to share or drop into another app")
+    }
+
+    // MARK: - Optional Clipboard & System Monitor Strips
+
+    private var clipboardNotchStrip: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "doc.on.clipboard")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+
+            if let latest = clipboardEngine.entries.first {
+                Text(latest.content)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    clipboardEngine.copyToPasteboard(latest)
+                } label: {
+                    Text("Copy")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.white.opacity(0.14), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("Clipboard history ready")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.6))
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var systemMonitorNotchStrip: some View {
+        let s = systemMonitorEngine.snapshot
+        return HStack(spacing: 10) {
+            Image(systemName: "cpu")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+
+            if let cpu = s.cpuUsagePercent {
+                Text("CPU \(Int(cpu.rounded()))%")
+            } else {
+                Text("CPU —")
+            }
+
+            if s.memoryTotalGB > 0 {
+                Text(String(format: "RAM %.1f/%.0fG", s.memoryUsedGB, s.memoryTotalGB))
+            }
+
+            if let battery = s.batteryPercent {
+                Label("\(battery)%", systemImage: s.isCharging ? "bolt.fill" : "battery.100")
+            }
+
+            if let free = s.storageFreeGB {
+                Text(String(format: "%.0fG free", free))
+            }
+
+            Spacer(minLength: 2)
+
+            Circle()
+                .fill(s.isNetworkConnected ? Color.green : Color.orange)
+                .frame(width: 6, height: 6)
+                .help(s.isNetworkConnected ? "Network online" : "Offline")
+        }
+        .font(.system(size: 10, weight: .medium, design: .monospaced))
+        .foregroundStyle(.white.opacity(0.9))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

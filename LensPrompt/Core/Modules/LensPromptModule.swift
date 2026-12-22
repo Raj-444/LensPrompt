@@ -7,6 +7,8 @@ enum ModuleIdentifier: String, CaseIterable, Identifiable, Hashable, Sendable {
     case music
     case productivity
     case fileShelf
+    case clipboard
+    case systemMonitor
 
     var id: String { rawValue }
 
@@ -16,6 +18,8 @@ enum ModuleIdentifier: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .music: "Music Controls"
         case .productivity: "Productivity"
         case .fileShelf: "File Shelf"
+        case .clipboard: "Clipboard"
+        case .systemMonitor: "System Monitor"
         }
     }
 
@@ -25,6 +29,8 @@ enum ModuleIdentifier: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .music: "music.note"
         case .productivity: "timer"
         case .fileShelf: "tray.and.arrow.down.fill"
+        case .clipboard: "doc.on.clipboard"
+        case .systemMonitor: "cpu"
         }
     }
 
@@ -32,16 +38,18 @@ enum ModuleIdentifier: String, CaseIterable, Identifiable, Hashable, Sendable {
     var hasNotchWidget: Bool {
         switch self {
         case .handGestures: false
-        case .music, .productivity, .fileShelf: true
+        case .music, .productivity, .fileShelf, .clipboard, .systemMonitor: true
         }
     }
 
     /// Default display priority when multiple notch widgets are enabled (higher wins).
     var defaultPriority: Int {
         switch self {
-        case .productivity: 30
-        case .music: 20
-        case .fileShelf: 10
+        case .productivity: 50
+        case .music: 40
+        case .fileShelf: 30
+        case .clipboard: 20
+        case .systemMonitor: 10
         case .handGestures: 0
         }
     }

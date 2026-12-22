@@ -18,6 +18,8 @@ final class NotchEngine {
     let musicEngine = MusicEngine()
     let productivityEngine = ProductivityEngine()
     let fileShelfEngine = FileShelfEngine()
+    let clipboardEngine = ClipboardManagerEngine()
+    let systemMonitorEngine = SystemMonitorEngine()
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
@@ -46,6 +48,8 @@ final class NotchEngine {
         moduleRegistry.register(musicEngine)
         moduleRegistry.register(productivityEngine)
         moduleRegistry.register(fileShelfEngine)
+        moduleRegistry.register(clipboardEngine)
+        moduleRegistry.register(systemMonitorEngine)
 
         applyPreferences()
         voiceTrackingEngine.loadScript(activeScriptText)
@@ -74,6 +78,8 @@ final class NotchEngine {
         moduleRegistry.setEnabled(preferences.musicModuleEnabled, for: .music)
         moduleRegistry.setEnabled(preferences.productivityModuleEnabled, for: .productivity)
         moduleRegistry.setEnabled(preferences.fileShelfEnabled, for: .fileShelf)
+        moduleRegistry.setEnabled(preferences.clipboardEnabled, for: .clipboard)
+        moduleRegistry.setEnabled(preferences.systemMonitorEnabled, for: .systemMonitor)
     }
 
     func setHandGesturesEnabled(_ enabled: Bool) {
@@ -97,6 +103,18 @@ final class NotchEngine {
     func setFileShelfEnabled(_ enabled: Bool) {
         preferences.fileShelfEnabled = enabled
         moduleRegistry.setEnabled(enabled, for: .fileShelf)
+        reposition(animated: true)
+    }
+
+    func setClipboardEnabled(_ enabled: Bool) {
+        preferences.clipboardEnabled = enabled
+        moduleRegistry.setEnabled(enabled, for: .clipboard)
+        reposition(animated: true)
+    }
+
+    func setSystemMonitorEnabled(_ enabled: Bool) {
+        preferences.systemMonitorEnabled = enabled
+        moduleRegistry.setEnabled(enabled, for: .systemMonitor)
         reposition(animated: true)
     }
 
@@ -207,6 +225,7 @@ final class NotchEngine {
         handGestureEngine.setPrompterVisible(true)
         musicEngine.setPrompterVisible(true)
         productivityEngine.setPrompterVisible(true)
+        systemMonitorEngine.setPrompterVisible(true)
         eventCoordinator.post(.prompterVisibilityChanged(true))
     }
 
@@ -218,6 +237,7 @@ final class NotchEngine {
         handGestureEngine.setPrompterVisible(false)
         musicEngine.setPrompterVisible(false)
         productivityEngine.setPrompterVisible(false)
+        systemMonitorEngine.setPrompterVisible(false)
         eventCoordinator.post(.prompterVisibilityChanged(false))
         panel?.orderOut(nil)
         isVisible = false
@@ -298,6 +318,8 @@ final class NotchEngine {
             musicEngine: musicEngine,
             productivityEngine: productivityEngine,
             fileShelfEngine: fileShelfEngine,
+            clipboardEngine: clipboardEngine,
+            systemMonitorEngine: systemMonitorEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
             },
