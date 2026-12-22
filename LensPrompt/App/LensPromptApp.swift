@@ -35,40 +35,75 @@ struct LensPromptApp: App {
                 notchEngine.toggleVisibility()
             }
 
-            Button(notchEngine.scrollEngine.isPlayingOrCountingDown ? "Pause  (\(GlobalHotkeyAction.playPause.displayShortcut))" : "Play  (\(GlobalHotkeyAction.playPause.displayShortcut))") {
-                if !notchEngine.isVisible {
-                    notchEngine.show()
-                }
-                notchEngine.scrollEngine.togglePlayPause()
-            }
-
-            Button("Restart") {
-                notchEngine.scrollEngine.restart()
-            }
-
-            Divider()
-
-            Menu("Speed: \(notchEngine.scrollEngine.speedPreset.label) (\(Int(notchEngine.scrollEngine.effectiveSpeed)) pt/s)") {
-                ForEach(ScrollSpeedPreset.allCases, id: \.self) { preset in
+            Menu("Mode: \(notchEngine.prompterMode.label)") {
+                ForEach(PrompterMode.allCases, id: \.self) { mode in
                     Button {
-                        notchEngine.scrollEngine.selectSpeedPreset(preset)
+                        notchEngine.setPrompterMode(mode)
                     } label: {
-                        if notchEngine.scrollEngine.speedPreset == preset {
-                            Text("✓ \(preset.label)")
+                        if notchEngine.prompterMode == mode {
+                            Text("✓ \(mode.label)")
                         } else {
-                            Text(preset.label)
+                            Text(mode.label)
                         }
                     }
                 }
+            }
 
-                Divider()
-
-                Button("Faster  (\(GlobalHotkeyAction.faster.displayShortcut))") {
-                    notchEngine.scrollEngine.increaseSpeed()
+            if notchEngine.prompterMode == .voice {
+                Button(notchEngine.voiceTrackingEngine.isListening ? "Stop Voice Tracking  (\(GlobalHotkeyAction.playPause.displayShortcut))" : "Start Voice Tracking  (\(GlobalHotkeyAction.playPause.displayShortcut))") {
+                    if !notchEngine.isVisible {
+                        notchEngine.show()
+                    }
+                    notchEngine.voiceTrackingEngine.toggleTracking()
                 }
 
-                Button("Slower  (\(GlobalHotkeyAction.slower.displayShortcut))") {
-                    notchEngine.scrollEngine.decreaseSpeed()
+                Menu("Microphone: \(notchEngine.voiceTrackingEngine.selectedMicrophoneName)") {
+                    ForEach(notchEngine.voiceTrackingEngine.availableMicrophones) { device in
+                        Button {
+                            notchEngine.voiceTrackingEngine.selectMicrophone(device.id)
+                        } label: {
+                            if notchEngine.voiceTrackingEngine.selectedMicrophoneID == device.id {
+                                Text("✓ \(device.name)")
+                            } else {
+                                Text(device.name)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Button(notchEngine.scrollEngine.isPlayingOrCountingDown ? "Pause  (\(GlobalHotkeyAction.playPause.displayShortcut))" : "Play  (\(GlobalHotkeyAction.playPause.displayShortcut))") {
+                    if !notchEngine.isVisible {
+                        notchEngine.show()
+                    }
+                    notchEngine.scrollEngine.togglePlayPause()
+                }
+
+                Button("Restart") {
+                    notchEngine.scrollEngine.restart()
+                }
+
+                Menu("Speed: \(notchEngine.scrollEngine.speedPreset.label) (\(Int(notchEngine.scrollEngine.effectiveSpeed)) pt/s)") {
+                    ForEach(ScrollSpeedPreset.allCases, id: \.self) { preset in
+                        Button {
+                            notchEngine.scrollEngine.selectSpeedPreset(preset)
+                        } label: {
+                            if notchEngine.scrollEngine.speedPreset == preset {
+                                Text("✓ \(preset.label)")
+                            } else {
+                                Text(preset.label)
+                            }
+                        }
+                    }
+
+                    Divider()
+
+                    Button("Faster  (\(GlobalHotkeyAction.faster.displayShortcut))") {
+                        notchEngine.scrollEngine.increaseSpeed()
+                    }
+
+                    Button("Slower  (\(GlobalHotkeyAction.slower.displayShortcut))") {
+                        notchEngine.scrollEngine.decreaseSpeed()
+                    }
                 }
             }
 

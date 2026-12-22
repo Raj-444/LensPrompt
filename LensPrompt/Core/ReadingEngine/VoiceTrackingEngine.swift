@@ -1,0 +1,225 @@
+import CoreAudio
+import Foundation
+import Observation
+
+struct DisplayScriptWord: Identifiable, Equatable, Sendable {
+    let id: Int
+    let text: String
+    /// Token index in `TextAlignmentService.scriptTokens` that this display word maps to.
+    let tokenIndex: Int
+}
+
+struct DisplayScriptParagraph: Identifiable, Equatable, Sendable {
+    let id: Int
+    let words: [DisplayScriptWord]
+}
+
+enum PrompterMode: String, CaseIterable, Equatable, Sendable {
+    case manual
+    case voice
+
+    var label: String {
+        switch self {
+        case .manual: "Manual"
+        case .voice: "Voice"
+        }
+    }
+}
+
+/// Coordinates on-device SpeechEngine transcription with TextAlignmentService,
+/// microphone selection, permissions, model download status, and manual word-click correction.
+@MainActor
+@Observable
+final class VoiceTrackingEngine {
+    private(set) var isListening = false
+    private(set) var permissionState: SpeechPermissionState = .unknown
+    private(set) var modelStatus: SpeechModelStatus = .unknown
+    private(set) var availableMicrophones: [AudioInputDevice] = []
+    private(set) var selectedMicrophoneID: AudioDeviceID?
+    private(set) var matchedTokenIndex: Int = 0
+    private(set) var confidence: Double = 0
+    private(set) var latestTranscriptSnippet = ""
+    private(set) var errorMessage: String?
+    private(set) var displayParagraphs: [DisplayScriptParagraph] = []
+
+    private var alignmentService = TextAlignmentService(script: "")
+    private let speechEngine = SpeechEngine()
+    private var trackingTask: Task<Void, Never>?
+
+    var isCapturingAudio: Bool {
+        speechEngine.isCapturing
+    }
+
+    var confidencePercentage: Int {
+        Int((confidence * 100).rounded())
+    }
+
+    var selectedMicrophoneName: String {
+        if let selectedMicrophoneID,
+           let match = availableMicrophones.first(where: { $0.id == selectedMicrophoneID }) {
+            return match.name
+        }
+        return availableMicrophones.first?.name ?? "System Default"
+    }
+
+    init() {
+        refreshMicrophones()
+        permissionState = SpeechPermissionManager.currentState()
+    }
+
+    func loadScript(_ text: String) {
+        alignmentService = TextAlignmentService(script: text)
+        displayParagraphs = Self.buildDisplayParagraphs(from: text)
+        matchedTokenIndex = 0
+        confidence = 0
+        latestTranscriptSnippet = ""
+    }
+
+    func refreshMicrophones() {
+        availableMicrophones = AudioDeviceManager.availableInputDevices()
+        if let selectedMicrophoneID,
+           availableMicrophones.contains(where: { $0.id == selectedMicrophoneID }) {
+            return
+        }
+        selectedMicrophoneID = AudioDeviceManager.defaultInputDeviceID() ?? availableMicrophones.first?.id
+    }
+
+    func selectMicrophone(_ deviceID: AudioDeviceID) {
+        guard selectedMicrophoneID != deviceID else { return }
+        selectedMicrophoneID = deviceID
+        if isListening {
+            stopTracking()
+            startTracking()
+        }
+    }
+
+    func checkModelStatus() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.modelStatus = await self.speechEngine.checkModelStatus()
+        }
+    }
+
+    func toggleTracking() {
+        if isListening {
+            stopTracking()
+        } else {
+            startTracking()
+        }
+    }
+
+    func startTracking() {
+        guard !isListening else { return }
+        errorMessage = nil
+        refreshMicrophones()
+
+        trackingTask?.cancel()
+        trackingTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+
+            let permission = await SpeechPermissionManager.requestPermissionsIfNeeded()
+            self.permissionState = permission
+            guard permission.isGranted, !Task.isCancelled else {
+                self.isListening = false
+                return
+            }
+
+            self.isListening = true
+            await self.speechEngine.start(
+                deviceID: self.selectedMicrophoneID,
+                onModelStatusChange: { [weak self] status in
+                    self?.modelStatus = status
+                },
+                onTranscriptUpdate: { [weak self] transcript, _ in
+                    self?.handleTranscriptUpdate(transcript)
+                },
+                onError: { [weak self] message in
+                    guard let self else { return }
+                    self.errorMessage = message
+                    self.isListening = false
+                }
+            )
+
+            if !self.speechEngine.isCapturing {
+                self.isListening = false
+            }
+        }
+    }
+
+    /// Immediately stops microphone capture and speech recognition.
+    func stopTracking() {
+        trackingTask?.cancel()
+        trackingTask = nil
+        isListening = false
+        Task { @MainActor [weak self] in
+            await self?.speechEngine.stop()
+        }
+    }
+
+    func restart() {
+        correctPosition(toTokenIndex: 0)
+    }
+
+    /// Manual correction: clicking any word resets alignment directly to that token index.
+    func correctPosition(toTokenIndex tokenIndex: Int) {
+        alignmentService.reset(to: tokenIndex)
+        matchedTokenIndex = alignmentService.currentPosition
+        confidence = 1.0
+        latestTranscriptSnippet = ""
+    }
+
+    /// Feeds a partial or revised transcript string into `TextAlignmentService`.
+    func handleTranscriptUpdate(_ transcript: String) {
+        let result = alignmentService.align(transcript: transcript)
+        matchedTokenIndex = result.position
+        confidence = result.confidence
+
+        let recentWords = transcript.split(whereSeparator: \.isWhitespace).suffix(8)
+        latestTranscriptSnippet = recentWords.joined(separator: " ")
+    }
+
+    func openPrivacySettings() {
+        SpeechPermissionManager.openPrivacySettings(for: permissionState)
+    }
+
+    /// Splits script text into paragraphs and clickable display words aligned to `TextNormalizer` token indices.
+    static func buildDisplayParagraphs(from text: String) -> [DisplayScriptParagraph] {
+        let normalizedNewlines = text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+
+        let rawParagraphs = normalizedNewlines
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+
+        var paragraphs: [DisplayScriptParagraph] = []
+        var runningTokenIndex = 0
+        var wordID = 0
+
+        for (pIndex, paragraphText) in rawParagraphs.enumerated() {
+            let rawWords = paragraphText.split(whereSeparator: \.isWhitespace).map(String.init)
+            var displayWords: [DisplayScriptWord] = []
+
+            for rawWord in rawWords {
+                let normalizedCount = TextNormalizer.tokenize(rawWord).count
+                let mappedTokenIndex = runningTokenIndex
+                displayWords.append(
+                    DisplayScriptWord(
+                        id: wordID,
+                        text: rawWord,
+                        tokenIndex: mappedTokenIndex
+                    )
+                )
+                wordID += 1
+                runningTokenIndex += normalizedCount
+            }
+
+            if !displayWords.isEmpty {
+                paragraphs.append(DisplayScriptParagraph(id: pIndex, words: displayWords))
+            }
+        }
+
+        return paragraphs
+    }
+}

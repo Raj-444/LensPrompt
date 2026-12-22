@@ -4,15 +4,17 @@ import SwiftData
 import SwiftUI
 
 /// Manages the floating notch teleprompter panel lifecycle, display detection,
-/// compact/expanded sizing, manual scrolling, global hotkeys, and automatic
-/// repositioning when display configuration changes.
+/// compact/expanded sizing, manual scrolling, voice tracking, global hotkeys,
+/// and automatic repositioning when display configuration changes.
 @MainActor
 @Observable
 final class NotchEngine {
     let scrollEngine = ManualScrollEngine()
+    let voiceTrackingEngine = VoiceTrackingEngine()
 
     private(set) var isVisible = false
     private(set) var panelSize: NotchPanelSize = .compact
+    private(set) var prompterMode: PrompterMode = .manual
     private(set) var currentGeometry: DisplayNotchGeometry?
     private(set) var currentLayout: NotchPanelLayout?
     private(set) var activeScriptID: UUID?
@@ -27,11 +29,31 @@ final class NotchEngine {
     private var onPersistReadingPosition: ((Double) -> Void)?
 
     init() {
+        voiceTrackingEngine.loadScript(activeScriptText)
         scrollEngine.onReadingPositionChanged = { [weak self] offset in
             self?.onPersistReadingPosition?(Double(offset))
         }
         startObservingSystemEvents()
         setupGlobalHotkeys()
+    }
+
+    func setPrompterMode(_ mode: PrompterMode) {
+        guard prompterMode != mode else { return }
+
+        if prompterMode == .voice {
+            voiceTrackingEngine.stopTracking()
+        } else {
+            scrollEngine.pause()
+        }
+
+        prompterMode = mode
+
+        if mode == .voice {
+            voiceTrackingEngine.refreshMicrophones()
+            voiceTrackingEngine.checkModelStatus()
+        }
+
+        refreshOverlayContent()
     }
 
     func startPrompter(for script: Script, in context: ModelContext) {
@@ -48,6 +70,7 @@ final class NotchEngine {
         }
 
         scrollEngine.prepareForScript(restoringOffset: CGFloat(script.savedScrollOffset))
+        voiceTrackingEngine.loadScript(activeScriptText)
         show()
     }
 
@@ -56,21 +79,20 @@ final class NotchEngine {
         let trimmed = script.body.trimmingCharacters(in: .whitespacesAndNewlines)
         activeScriptTitle = script.title
         activeScriptText = trimmed.isEmpty ? NotchOverlayView.defaultSampleScript : script.body
-        if let layout = currentLayout {
-            hostingView?.rootView = makeOverlayView(layout: layout)
-        }
+        voiceTrackingEngine.loadScript(activeScriptText)
+        refreshOverlayContent()
     }
 
     func clearActiveScriptIfDeleted(id: UUID) {
         guard activeScriptID == id else { return }
+        voiceTrackingEngine.stopTracking()
         onPersistReadingPosition = nil
         activeScriptID = nil
         activeScriptTitle = nil
         activeScriptText = NotchOverlayView.defaultSampleScript
         scrollEngine.prepareForScript(restoringOffset: 0)
-        if let layout = currentLayout {
-            hostingView?.rootView = makeOverlayView(layout: layout)
-        }
+        voiceTrackingEngine.loadScript(activeScriptText)
+        refreshOverlayContent()
     }
 
     func show() {
@@ -84,7 +106,8 @@ final class NotchEngine {
         if panel == nil {
             let newPanel = NotchPanel(contentRect: layout.frame)
             newPanel.onScrollWheel = { [weak self] deltaY, isPrecise in
-                self?.scrollEngine.applyTrackpadScroll(deltaY: deltaY, isPrecise: isPrecise)
+                guard let self, self.prompterMode == .manual else { return }
+                self.scrollEngine.applyTrackpadScroll(deltaY: deltaY, isPrecise: isPrecise)
             }
 
             let view = makeOverlayView(layout: layout)
@@ -108,6 +131,7 @@ final class NotchEngine {
         persistCurrentReadingPosition()
         scrollEngine.pause()
         scrollEngine.setHovering(false)
+        voiceTrackingEngine.stopTracking()
         panel?.orderOut(nil)
         isVisible = false
     }
@@ -146,6 +170,12 @@ final class NotchEngine {
         onPersistReadingPosition?(Double(scrollEngine.scrollOffset))
     }
 
+    private func refreshOverlayContent() {
+        if let layout = currentLayout {
+            hostingView?.rootView = makeOverlayView(layout: layout)
+        }
+    }
+
     private func targetScreen() -> NSScreen? {
         // NSScreen.screens.first is the primary display (the one with the menu bar at origin 0,0).
         NSScreen.screens.first ?? NSScreen.main
@@ -160,9 +190,14 @@ final class NotchEngine {
         NotchOverlayView(
             layout: layout,
             size: panelSize,
+            prompterMode: prompterMode,
             scriptID: activeScriptID,
             scriptText: activeScriptText,
             scrollEngine: scrollEngine,
+            voiceTrackingEngine: voiceTrackingEngine,
+            onSelectMode: { [weak self] mode in
+                self?.setPrompterMode(mode)
+            },
             onToggleSize: { [weak self] in
                 self?.toggleSize(animated: true)
             }
@@ -181,7 +216,11 @@ final class NotchEngine {
             if !isVisible {
                 show()
             }
-            scrollEngine.togglePlayPause()
+            if prompterMode == .voice {
+                voiceTrackingEngine.toggleTracking()
+            } else {
+                scrollEngine.togglePlayPause()
+            }
         case .faster:
             scrollEngine.increaseSpeed()
         case .slower:
@@ -209,6 +248,7 @@ final class NotchEngine {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.persistCurrentReadingPosition()
+                self?.voiceTrackingEngine.stopTracking()
             }
         }
     }
