@@ -183,6 +183,22 @@ final class VoiceTrackingEngine {
         correctPosition(toTokenIndex: 0)
     }
 
+    func jumpToPreviousParagraph() {
+        let starts = displayParagraphs.compactMap { $0.words.first?.tokenIndex }
+        if let previousStart = starts.last(where: { $0 < matchedTokenIndex }) {
+            correctPosition(toTokenIndex: previousStart)
+        } else {
+            correctPosition(toTokenIndex: 0)
+        }
+    }
+
+    func jumpToNextParagraph() {
+        let starts = displayParagraphs.compactMap { $0.words.first?.tokenIndex }
+        if let nextStart = starts.first(where: { $0 > matchedTokenIndex }) {
+            correctPosition(toTokenIndex: nextStart)
+        }
+    }
+
     /// Manual correction: clicking any word resets alignment directly to that token index.
     func correctPosition(toTokenIndex tokenIndex: Int) {
         alignmentService.reset(to: tokenIndex)

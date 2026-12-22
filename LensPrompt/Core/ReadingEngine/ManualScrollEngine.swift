@@ -18,6 +18,7 @@ final class ManualScrollEngine {
 
     private(set) var scrollOffset: CGFloat = 0
     private(set) var maxScrollOffset: CGFloat = 0
+    private var lastViewportHeight: CGFloat = 120
     private(set) var playbackState: ManualPlaybackState = .paused
     private(set) var isHoverPaused = false
     private(set) var speedPreset: ScrollSpeedPreset = .normal
@@ -135,6 +136,7 @@ final class ManualScrollEngine {
     }
 
     func updateContentMetrics(contentHeight: CGFloat, viewportHeight: CGFloat) {
+        lastViewportHeight = max(60, viewportHeight)
         let newMax = max(0, contentHeight - viewportHeight)
         let hadPendingRestore = pendingRestoredOffset != nil
 
@@ -160,6 +162,20 @@ final class ManualScrollEngine {
         let updated = clampOffset(scrollOffset - scaledDelta)
         guard abs(updated - scrollOffset) > 0.01 else { return }
         scrollOffset = updated
+        onReadingPositionChanged?(scrollOffset)
+    }
+
+    func jumpToPreviousSection() {
+        pendingRestoredOffset = nil
+        let step = max(60, lastViewportHeight * 0.8)
+        scrollOffset = clampOffset(scrollOffset - step)
+        onReadingPositionChanged?(scrollOffset)
+    }
+
+    func jumpToNextSection() {
+        pendingRestoredOffset = nil
+        let step = max(60, lastViewportHeight * 0.8)
+        scrollOffset = clampOffset(scrollOffset + step)
         onReadingPositionChanged?(scrollOffset)
     }
 

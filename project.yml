@@ -39,6 +39,7 @@ targets:
         NSHumanReadableCopyright: "Copyright © 2026 LensPrompt. All rights reserved."
         NSMicrophoneUsageDescription: "LensPrompt uses your microphone to listen to your speech and scroll your script automatically."
         NSSpeechRecognitionUsageDescription: "LensPrompt uses on-device speech recognition to match your spoken words with your script."
+        NSCameraUsageDescription: "LensPrompt uses your camera on-device to recognize hand gestures for hands-free teleprompter control. Camera frames are processed in memory only and never saved or sent."
     entitlements:
       path: LensPrompt/App/LensPrompt.entitlements
     settings:

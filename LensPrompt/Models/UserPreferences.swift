@@ -176,6 +176,7 @@ final class UserPreferences {
 
         static let selectedMicrophoneUID = "lensprompt.selectedMicrophoneUID"
         static let recognitionSensitivity = "lensprompt.recognitionSensitivity"
+        static let handGesturesEnabled = "lensprompt.handGesturesEnabled"
     }
 
     private let defaults: UserDefaults
@@ -268,6 +269,11 @@ final class UserPreferences {
         didSet { defaults.set(min(max(recognitionSensitivity, 0.35), 0.70), forKey: Keys.recognitionSensitivity) }
     }
 
+    /// Optional Hand Gestures module (off by default per PRD addendum).
+    var handGesturesEnabled: Bool {
+        didSet { defaults.set(handGesturesEnabled, forKey: Keys.handGesturesEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -309,6 +315,7 @@ final class UserPreferences {
         self.selectedMicrophoneUID = defaults.string(forKey: Keys.selectedMicrophoneUID)
         let storedSensitivity = defaults.object(forKey: Keys.recognitionSensitivity) as? Double
         self.recognitionSensitivity = min(max(storedSensitivity ?? 0.50, 0.35), 0.70)
+        self.handGesturesEnabled = defaults.bool(forKey: Keys.handGesturesEnabled)
     }
 
     func resetAppearanceToDefaults() {

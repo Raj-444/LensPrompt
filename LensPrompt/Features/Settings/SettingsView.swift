@@ -26,6 +26,11 @@ struct SettingsView: View {
                     Label("Voice", systemImage: "waveform")
                 }
 
+            modulesTab
+                .tabItem {
+                    Label("Modules", systemImage: "square.grid.2x2")
+                }
+
             shortcutsTab
                 .tabItem {
                     Label("Shortcuts", systemImage: "command")
@@ -287,6 +292,49 @@ struct SettingsView: View {
                 }
 
                 Text("Lower threshold advances more easily with slight pronunciation differences; higher threshold is stricter against off-script talking.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Optional Modules
+
+    private var modulesTab: some View {
+        Form {
+            Section("Hand Gestures (On-Device)") {
+                Toggle("Enable Hand Gestures", isOn: Binding(
+                    get: { preferences.handGesturesEnabled },
+                    set: { notchEngine.setHandGesturesEnabled($0) }
+                ))
+                .accessibilityHint("Uses your camera at a low frame rate while the prompter is open to recognize hand gestures")
+
+                if preferences.handGesturesEnabled {
+                    LabeledContent("Camera status") {
+                        Text(notchEngine.handGestureEngine.isCameraActive ? "Active (Prompter open)" : "Standby (Opens with prompter)")
+                            .foregroundStyle(notchEngine.handGestureEngine.isCameraActive ? .green : .secondary)
+                    }
+
+                    if let message = notchEngine.handGestureEngine.permissionState.userMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Button("Open Camera Privacy Settings") {
+                            notchEngine.handGestureEngine.openCameraPrivacySettings()
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("• Open palm (hold): Play / Pause")
+                    Text("• Swipe left / right: Previous / Next section")
+                    Text("• Thumb up / down (hold): Faster / Slower")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                Text("Off by default. When disabled, Hand Gestures uses zero CPU and never requests camera access. Camera frames are processed strictly in memory and are never saved or sent.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -12,6 +12,7 @@ final class NotchEngine {
     let preferences: UserPreferences
     let scrollEngine = ManualScrollEngine()
     let voiceTrackingEngine = VoiceTrackingEngine()
+    let handGestureEngine = HandGestureEngine()
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
@@ -43,6 +44,9 @@ final class NotchEngine {
         scrollEngine.onReadingPositionChanged = { [weak self] offset in
             self?.onPersistReadingPosition?(Double(offset))
         }
+        handGestureEngine.onGestureAction = { [weak self] action in
+            self?.handleHandGesture(action)
+        }
         startObservingSystemEvents()
         setupGlobalHotkeys()
     }
@@ -55,6 +59,12 @@ final class NotchEngine {
         }
         voiceTrackingEngine.updateAlignmentSensitivity(preferences.recognitionSensitivity)
         voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
+        handGestureEngine.setEnabled(preferences.handGesturesEnabled)
+    }
+
+    func setHandGesturesEnabled(_ enabled: Bool) {
+        preferences.handGesturesEnabled = enabled
+        handGestureEngine.setEnabled(enabled)
     }
 
     func setPrompterMode(_ mode: PrompterMode) {
@@ -156,6 +166,7 @@ final class NotchEngine {
         // Order front without activating LensPrompt or stealing keyboard focus from other apps.
         panel?.orderFrontRegardless()
         isVisible = true
+        handGestureEngine.setPrompterVisible(true)
     }
 
     func hide() {
@@ -163,6 +174,7 @@ final class NotchEngine {
         scrollEngine.pause()
         scrollEngine.setHovering(false)
         voiceTrackingEngine.stopTracking()
+        handGestureEngine.setPrompterVisible(false)
         panel?.orderOut(nil)
         isVisible = false
     }
@@ -228,6 +240,7 @@ final class NotchEngine {
             preferences: preferences,
             scrollEngine: scrollEngine,
             voiceTrackingEngine: voiceTrackingEngine,
+            handGestureEngine: handGestureEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
             },
@@ -271,6 +284,33 @@ final class NotchEngine {
         }
     }
 
+    private func handleHandGesture(_ action: HandGestureAction) {
+        switch action {
+        case .playPause:
+            if prompterMode == .voice {
+                voiceTrackingEngine.toggleTracking()
+            } else {
+                scrollEngine.togglePlayPause()
+            }
+        case .previousSection:
+            if prompterMode == .voice {
+                voiceTrackingEngine.jumpToPreviousParagraph()
+            } else {
+                scrollEngine.jumpToPreviousSection()
+            }
+        case .nextSection:
+            if prompterMode == .voice {
+                voiceTrackingEngine.jumpToNextParagraph()
+            } else {
+                scrollEngine.jumpToNextSection()
+            }
+        case .faster:
+            scrollEngine.increaseSpeed()
+        case .slower:
+            scrollEngine.decreaseSpeed()
+        }
+    }
+
     private func startObservingSystemEvents() {
         screenParametersObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -290,6 +330,7 @@ final class NotchEngine {
             Task { @MainActor [weak self] in
                 self?.persistCurrentReadingPosition()
                 self?.voiceTrackingEngine.stopTracking()
+                self?.handGestureEngine.stopCamera()
             }
         }
     }

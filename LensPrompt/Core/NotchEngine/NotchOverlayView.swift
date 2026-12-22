@@ -10,6 +10,7 @@ struct NotchOverlayView: View {
     let preferences: UserPreferences
     let scrollEngine: ManualScrollEngine
     let voiceTrackingEngine: VoiceTrackingEngine
+    let handGestureEngine: HandGestureEngine
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
@@ -56,6 +57,15 @@ struct NotchOverlayView: View {
                 }
                 .scaleEffect(x: preferences.mirrorText ? -1 : 1, y: 1)
 
+                if isFocusMode && handGestureEngine.isCameraActive {
+                    HStack {
+                        cameraActiveIndicator
+                        Spacer()
+                    }
+                    .padding(.top, 4)
+                    .allowsHitTesting(false)
+                }
+
                 if isFocusMode && isPointerOverPanel {
                     Button(action: onToggleFocusMode) {
                         Label("Exit Focus", systemImage: "eye")
@@ -79,6 +89,10 @@ struct NotchOverlayView: View {
             if !isFocusMode {
                 if prompterMode == .voice, let banner = voiceStatusBanner {
                     banner
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                } else if let gestureBanner = handGestureStatusBanner {
+                    gestureBanner
                         .padding(.horizontal, 14)
                         .padding(.top, 4)
                 }
@@ -375,6 +389,18 @@ struct NotchOverlayView: View {
 
             Spacer(minLength: 4)
 
+            if let gesture = handGestureEngine.lastTriggeredGesture {
+                Text(gesture.feedbackLabel)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Color.accentColor.opacity(0.45), in: Capsule())
+                    .transition(.opacity)
+            } else if handGestureEngine.isCameraActive {
+                cameraActiveIndicator
+            }
+
             Button(action: onToggleFocusMode) {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 11, weight: .semibold))
@@ -593,6 +619,73 @@ struct NotchOverlayView: View {
         } else {
             return .white.opacity(0.6)
         }
+    }
+
+    private var cameraActiveIndicator: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color.green)
+                .frame(width: 6, height: 6)
+            Image(systemName: "video.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(.white.opacity(0.1), in: Capsule())
+        .help("Hand Gestures camera active (on-device, in-memory only)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Hand gestures camera active")
+    }
+
+    private var handGestureStatusBanner: AnyView? {
+        guard preferences.handGesturesEnabled else { return nil }
+
+        if let message = handGestureEngine.permissionState.userMessage {
+            return AnyView(
+                HStack(spacing: 8) {
+                    Image(systemName: "video.slash.fill")
+                        .foregroundStyle(.yellow)
+                    Text(message)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(2)
+                    Spacer(minLength: 4)
+                    Button("Open Settings") {
+                        handGestureEngine.openCameraPrivacySettings()
+                    }
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(.white, in: Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open Camera Privacy Settings")
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            )
+        }
+
+        if let error = handGestureEngine.errorMessage {
+            return AnyView(
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(.orange)
+                    Text(error)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
+                    Spacer()
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            )
+        }
+
+        return nil
     }
 }
 

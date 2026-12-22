@@ -15,3 +15,6 @@
 - Work on one phase only. Do not add features from later phases.
 - The developer is new to macOS. Explain any manual step in simple words.
 - Commit to git after each working phase.
+- Also read docs/PRD-addendum.md. It overrides PRD.md.
+- Each optional module lives in Features/<ModuleName>/ and can be switched off.
+- Camera frames are processed in memory only. Never save or send them.

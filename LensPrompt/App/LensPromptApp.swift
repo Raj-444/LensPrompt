@@ -62,6 +62,10 @@ struct LensPromptApp: App {
                 notchEngine.toggleFocusMode()
             }
 
+            Button(preferences.handGesturesEnabled ? "✓ Hand Gestures" : "Hand Gestures") {
+                notchEngine.setHandGesturesEnabled(!preferences.handGesturesEnabled)
+            }
+
             Menu("Mode: \(notchEngine.prompterMode.label)") {
                 ForEach(PrompterMode.allCases, id: \.self) { mode in
                     Button {
