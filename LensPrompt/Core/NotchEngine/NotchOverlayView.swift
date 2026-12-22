@@ -1265,7 +1265,28 @@ struct NotchOverlayView: View {
         .onDrag {
             NSItemProvider(object: item.url as NSURL)
         }
-        .help("Drag \(item.fileName) out to any app")
+        .contextMenu {
+            Button("QuickLook Preview", systemImage: "eye") {
+                fileShelfEngine.quickLook(item: item)
+            }
+            Button("Open", systemImage: "arrow.up.forward.app") {
+                fileShelfEngine.openItem(item)
+            }
+            Button("Reveal in Finder", systemImage: "folder") {
+                fileShelfEngine.revealInFinder(item: item)
+            }
+            Button("Copy Path", systemImage: "doc.on.doc") {
+                fileShelfEngine.copyPath(for: item)
+            }
+            Divider()
+            Button(item.isFavorite ? "Unfavorite" : "Favorite", systemImage: item.isFavorite ? "star.slash" : "star") {
+                fileShelfEngine.toggleFavorite(id: item.id)
+            }
+            Button("Remove from Shelf", systemImage: "xmark", role: .destructive) {
+                fileShelfEngine.removeItem(id: item.id)
+            }
+        }
+        .help("Drag \(item.fileName) out or right-click for actions")
         .accessibilityLabel(item.fileName)
         .accessibilityHint("Drag out to share or drop into another app")
     }

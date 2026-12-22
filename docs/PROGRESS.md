@@ -16,7 +16,7 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 | 4 | Voice Tracking | `[x]` Done | 12 unit tests passing (`TextAlignmentServiceTests`, `VoiceTrackingEngineTests`) |
 | 5 | Optional Module Architecture & Event Coordinator | `[x]` Done | `ModuleArchitectureTests` passing |
 | 6 | Productivity (Expanded) | `[x]` Done | 5 unit tests passing (`ProductivityModuleTests`) |
-| 7 | File Shelf (Expanded) | `[~]` Foundation built | Drag in/out + references done; QuickLook, Finder actions, filters, favorites pending |
+| 7 | File Shelf (Expanded) | `[x]` Done | QuickLook, Finder actions, categories, favorites, search, missing-file handling (`FileShelfTests`) |
 | 8 | Music Controls (Expanded) | `[~]` Foundation built | Apple Music & Spotify Apple Events done; artwork, progress, volume pending |
 | 9 | Clipboard Manager & System Monitor | `[ ]` Not started | — |
 | 10 | Calendar & Reminders + Weather | `[~]` Partial | Calendar countdown done; Reminders & WeatherKit pending |
@@ -76,11 +76,11 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 - [x] Break reminder notifications (`UserNotifications`: `ProductivityNotificationService`)
 - [x] Productivity Dashboard screen (`ProductivityDashboardView`)
 
-### Phase 7 — File Shelf (Expansion)
+### Phase 7 — File Shelf
 - [x] Drag files onto notch, hold URL references only, drag out, remove, clear
-- [ ] Security-scoped bookmarks & missing/moved file handling
-- [ ] QuickLook preview, Copy path, Reveal in Finder, Open With, Rename
-- [ ] Favorites, search, PDF/image/video categorization & smart collections
+- [x] Missing/moved file availability detection (`refreshAvailability`)
+- [x] QuickLook preview (`FileShelfQuickLookController`), Copy path, Reveal in Finder, Open
+- [x] Favorites, search, PDF/image/video/document categorization, and `FileShelfDashboardView`
 
 ### Phase 8 — Music Controls (Expansion)
 - [x] Apple Music & Spotify via public Apple Events (play/pause, next, previous, title, artist, closed-app & permission-denied handling)

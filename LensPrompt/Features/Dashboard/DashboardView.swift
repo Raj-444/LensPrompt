@@ -23,6 +23,7 @@ struct DashboardView: View {
     @State private var renamingScript: Script?
     @State private var renameDraft = ""
     @State private var isProductivityDashboardPresented = false
+    @State private var isFileShelfDashboardPresented = false
 
     private var filteredScripts: [Script] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -105,6 +106,12 @@ struct DashboardView: View {
             ProductivityDashboardView(
                 preferences: notchEngine.preferences,
                 productivityEngine: notchEngine.productivityEngine
+            )
+        }
+        .sheet(isPresented: $isFileShelfDashboardPresented) {
+            FileShelfDashboardView(
+                preferences: notchEngine.preferences,
+                fileShelfEngine: notchEngine.fileShelfEngine
             )
         }
         .onAppear {
@@ -301,6 +308,16 @@ struct DashboardView: View {
                     set: { notchEngine.setFileShelfEnabled($0) }
                 )
             )
+            if notchEngine.preferences.fileShelfEnabled {
+                Button {
+                    isFileShelfDashboardPresented = true
+                } label: {
+                    Label("Open File Shelf", systemImage: "tray.full")
+                        .font(.caption)
+                }
+                .buttonStyle(.link)
+                .padding(.leading, 4)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
