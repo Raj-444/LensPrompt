@@ -43,6 +43,8 @@ targets:
         NSAppleEventsUsageDescription: "LensPrompt uses Apple Events to display the current track and control playback in Apple Music and Spotify."
         NSCalendarsFullAccessUsageDescription: "LensPrompt reads your upcoming calendar events to show a countdown to your next meeting in the notch."
         NSCalendarsUsageDescription: "LensPrompt reads your upcoming calendar events to show a countdown to your next meeting in the notch."
+        NSRemindersFullAccessUsageDescription: "LensPrompt reads your incomplete reminders to display upcoming tasks in the Productivity module."
+        NSLocationWhenInUseUsageDescription: "LensPrompt uses your location only when Weather is enabled to show local weather conditions in the notch."
     entitlements:
       path: LensPrompt/App/LensPrompt.entitlements
     settings:

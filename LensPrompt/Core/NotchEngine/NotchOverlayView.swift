@@ -20,6 +20,7 @@ struct NotchOverlayView: View {
     let fileShelfEngine: FileShelfEngine
     let clipboardEngine: ClipboardManagerEngine
     let systemMonitorEngine: SystemMonitorEngine
+    let weatherEngine: WeatherEngine
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
@@ -171,11 +172,13 @@ struct NotchOverlayView: View {
             musicEngine.setPrompterReading(isPrompterActivelyReading)
             productivityEngine.setPrompterReading(isPrompterActivelyReading)
             systemMonitorEngine.setPrompterReading(isPrompterActivelyReading)
+            weatherEngine.setPrompterReading(isPrompterActivelyReading)
         }
         .onChange(of: isPrompterActivelyReading) { _, isReading in
             musicEngine.setPrompterReading(isReading)
             productivityEngine.setPrompterReading(isReading)
             systemMonitorEngine.setPrompterReading(isReading)
+            weatherEngine.setPrompterReading(isReading)
             onReadingStateChanged(isReading)
         }
     }
@@ -216,6 +219,8 @@ struct NotchOverlayView: View {
                 clipboardNotchStrip
             case .systemMonitor:
                 systemMonitorNotchStrip
+            case .weather:
+                weatherNotchStrip
             case .handGestures:
                 EmptyView()
             }
@@ -1427,6 +1432,35 @@ struct NotchOverlayView: View {
         }
         .font(.system(size: 10, weight: .medium, design: .monospaced))
         .foregroundStyle(.white.opacity(0.9))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var weatherNotchStrip: some View {
+        let w = weatherEngine.snapshot
+        return HStack(spacing: 8) {
+            Image(systemName: w.symbolName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+
+            if let temp = w.formattedTemperature {
+                Text(temp)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white)
+            }
+
+            Text(w.statusNote ?? w.conditionDescription)
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.8))
+                .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            Text(w.localTimeText)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.95))
+        }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

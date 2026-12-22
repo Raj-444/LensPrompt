@@ -20,6 +20,7 @@ final class NotchEngine {
     let fileShelfEngine = FileShelfEngine()
     let clipboardEngine = ClipboardManagerEngine()
     let systemMonitorEngine = SystemMonitorEngine()
+    let weatherEngine = WeatherEngine()
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
@@ -50,6 +51,7 @@ final class NotchEngine {
         moduleRegistry.register(fileShelfEngine)
         moduleRegistry.register(clipboardEngine)
         moduleRegistry.register(systemMonitorEngine)
+        moduleRegistry.register(weatherEngine)
 
         applyPreferences()
         voiceTrackingEngine.loadScript(activeScriptText)
@@ -80,6 +82,7 @@ final class NotchEngine {
         moduleRegistry.setEnabled(preferences.fileShelfEnabled, for: .fileShelf)
         moduleRegistry.setEnabled(preferences.clipboardEnabled, for: .clipboard)
         moduleRegistry.setEnabled(preferences.systemMonitorEnabled, for: .systemMonitor)
+        moduleRegistry.setEnabled(preferences.weatherEnabled, for: .weather)
     }
 
     func setHandGesturesEnabled(_ enabled: Bool) {
@@ -115,6 +118,12 @@ final class NotchEngine {
     func setSystemMonitorEnabled(_ enabled: Bool) {
         preferences.systemMonitorEnabled = enabled
         moduleRegistry.setEnabled(enabled, for: .systemMonitor)
+        reposition(animated: true)
+    }
+
+    func setWeatherEnabled(_ enabled: Bool) {
+        preferences.weatherEnabled = enabled
+        moduleRegistry.setEnabled(enabled, for: .weather)
         reposition(animated: true)
     }
 
@@ -226,6 +235,7 @@ final class NotchEngine {
         musicEngine.setPrompterVisible(true)
         productivityEngine.setPrompterVisible(true)
         systemMonitorEngine.setPrompterVisible(true)
+        weatherEngine.setPrompterVisible(true)
         eventCoordinator.post(.prompterVisibilityChanged(true))
     }
 
@@ -238,6 +248,7 @@ final class NotchEngine {
         musicEngine.setPrompterVisible(false)
         productivityEngine.setPrompterVisible(false)
         systemMonitorEngine.setPrompterVisible(false)
+        weatherEngine.setPrompterVisible(false)
         eventCoordinator.post(.prompterVisibilityChanged(false))
         panel?.orderOut(nil)
         isVisible = false
@@ -320,6 +331,7 @@ final class NotchEngine {
             fileShelfEngine: fileShelfEngine,
             clipboardEngine: clipboardEngine,
             systemMonitorEngine: systemMonitorEngine,
+            weatherEngine: weatherEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
             },

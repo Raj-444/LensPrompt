@@ -32,8 +32,12 @@
 	<string>LensPrompt uses your camera on-device to recognize hand gestures for hands-free teleprompter control. Camera frames are processed in memory only and never saved or sent.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 LensPrompt. All rights reserved.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>LensPrompt uses your location only when Weather is enabled to show local weather conditions in the notch.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>LensPrompt uses your microphone to listen to your speech and scroll your script automatically.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>LensPrompt reads your incomplete reminders to display upcoming tasks in the Productivity module.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>LensPrompt uses on-device speech recognition to match your spoken words with your script.</string>
 </dict>

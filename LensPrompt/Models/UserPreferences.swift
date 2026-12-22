@@ -182,6 +182,7 @@ final class UserPreferences {
         static let fileShelfEnabled = "lensprompt.fileShelfEnabled"
         static let clipboardEnabled = "lensprompt.clipboardEnabled"
         static let systemMonitorEnabled = "lensprompt.systemMonitorEnabled"
+        static let weatherEnabled = "lensprompt.weatherEnabled"
         static let dailyFocusGoal = "lensprompt.dailyFocusGoal"
         static let breakRemindersEnabled = "lensprompt.breakRemindersEnabled"
     }
@@ -304,6 +305,10 @@ final class UserPreferences {
         didSet { defaults.set(systemMonitorEnabled, forKey: Keys.systemMonitorEnabled) }
     }
 
+    var weatherEnabled: Bool {
+        didSet { defaults.set(weatherEnabled, forKey: Keys.weatherEnabled) }
+    }
+
     var dailyFocusGoal: Int {
         didSet { defaults.set(min(max(dailyFocusGoal, 1), 20), forKey: Keys.dailyFocusGoal) }
     }
@@ -359,6 +364,7 @@ final class UserPreferences {
         self.fileShelfEnabled = defaults.bool(forKey: Keys.fileShelfEnabled)
         self.clipboardEnabled = defaults.bool(forKey: Keys.clipboardEnabled)
         self.systemMonitorEnabled = defaults.bool(forKey: Keys.systemMonitorEnabled)
+        self.weatherEnabled = defaults.bool(forKey: Keys.weatherEnabled)
         let storedGoal = defaults.object(forKey: Keys.dailyFocusGoal) as? Int
         self.dailyFocusGoal = min(max(storedGoal ?? 4, 1), 20)
         self.breakRemindersEnabled = (defaults.object(forKey: Keys.breakRemindersEnabled) as? Bool) ?? true

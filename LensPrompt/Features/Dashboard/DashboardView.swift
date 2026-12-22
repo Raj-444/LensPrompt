@@ -353,6 +353,15 @@ struct DashboardView: View {
                     set: { notchEngine.setSystemMonitorEnabled($0) }
                 )
             )
+
+            moduleToggleRow(
+                title: "Weather & Time",
+                icon: "cloud.sun.fill",
+                isOn: Binding(
+                    get: { notchEngine.preferences.weatherEnabled },
+                    set: { notchEngine.setWeatherEnabled($0) }
+                )
+            )
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

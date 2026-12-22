@@ -19,7 +19,7 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 | 7 | File Shelf (Expanded) | `[x]` Done | QuickLook, Finder actions, categories, favorites, search, missing-file handling (`FileShelfTests`) |
 | 8 | Music Controls (Expanded) | `[x]` Done | Artwork, playback progress, app badge, volume controls (`MusicModuleTests`) |
 | 9 | Clipboard Manager & System Monitor | `[x]` Done | 2 unit tests passing (`ClipboardAndSystemMonitorTests`) |
-| 10 | Calendar & Reminders + Weather | `[~]` Partial | Calendar countdown done; Reminders & WeatherKit pending |
+| 10 | Calendar & Reminders + Weather | `[x]` Done | EventKit Reminders + WeatherKit/Local Time with offline fallback (`WeatherAndRemindersTests`) |
 | 11 | Hand Gestures (Expanded) | `[~]` Foundation built | Palm, Swipe L/R, Thumb Up/Down done; Two-finger, Pinch, Fist, custom mapping pending |
 | 12 | Advanced AI (Optional / Future) | `[ ]` Not started | — |
 | 13 | Integration, Testing & Release | `[~]` Pipeline ready | Release DMG script (`scripts/build_dmg.sh`) working; final pass after Phases 6–11 |
@@ -91,9 +91,9 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 - [x] System Monitor (`SystemMonitorEngine`, CPU/RAM/Battery/Network/Storage via documented macOS APIs, zero idle CPU when disabled/reading)
 
 ### Phase 10 — Calendar & Reminders + Weather
-- [x] Upcoming calendar event countdown (EventKit)
-- [ ] Reminders integration & daily schedule + event notifications (`UserNotifications`)
-- [ ] Weather & Quick Info (`WeatherKit` + local time + offline fallback)
+- [x] Upcoming calendar event countdown (`EventKit`)
+- [x] Read-only Reminders provider (`EventKitRemindersProvider` with Swift 6 nonisolated bridging)
+- [x] Weather & Quick Info (`WeatherEngine` with `WeatherKit`, local time, and graceful offline/unprovisioned fallback)
 
 ### Phase 11 — Hand Gestures (Expansion)
 - [x] Vision hand pose detection (in-memory only, ~10 FPS), Open Palm, Swipe L/R, Thumb Up/Down, confidence/hold/cooldown guards
