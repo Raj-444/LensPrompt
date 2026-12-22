@@ -120,6 +120,13 @@ final class SystemMonitorEngine: LensPromptModule {
 
         sampleNow()
 
+        // Capture a fast second sample after 250ms so CPU % appears immediately instead of "—".
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, self.isEnabled, self.isPrompterVisible, !self.isPrompterReading else { return }
+            self.sampleNow()
+        }
+
         guard pollTimer == nil else { return }
         let timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in

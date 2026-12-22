@@ -1430,7 +1430,7 @@ struct NotchOverlayView: View {
 
     private var systemMonitorNotchStrip: some View {
         let s = systemMonitorEngine.snapshot
-        return HStack(spacing: 10) {
+        return HStack(spacing: 8) {
             Image(systemName: "cpu")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
@@ -1438,11 +1438,11 @@ struct NotchOverlayView: View {
             if let cpu = s.cpuUsagePercent {
                 Text("CPU \(Int(cpu.rounded()))%")
             } else {
-                Text("CPU —")
+                Text("CPU …")
             }
 
             if s.memoryTotalGB > 0 {
-                Text(String(format: "RAM %.1f/%.0fG", s.memoryUsedGB, s.memoryTotalGB))
+                Text(String(format: "RAM %.1fG", s.memoryUsedGB))
             }
 
             if let battery = s.batteryPercent {
@@ -1450,7 +1450,7 @@ struct NotchOverlayView: View {
             }
 
             if let free = s.storageFreeGB {
-                Text(String(format: "%.0fG free", free))
+                Text(String(format: "%.0fG", free))
             }
 
             Spacer(minLength: 2)
@@ -1461,7 +1461,9 @@ struct NotchOverlayView: View {
                 .help(s.isNetworkConnected ? "Network online" : "Offline")
         }
         .font(.system(size: 10, weight: .medium, design: .monospaced))
-        .foregroundStyle(.white.opacity(0.9))
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .foregroundStyle(.white.opacity(0.92))
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -1482,8 +1484,20 @@ struct NotchOverlayView: View {
 
             Text(w.statusNote ?? w.conditionDescription)
                 .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.white.opacity(0.82))
                 .lineLimit(1)
+
+            if weatherEngine.isLocationDenied {
+                Button("Settings") {
+                    weatherEngine.openLocationSettings()
+                }
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(.white, in: Capsule())
+                .buttonStyle(.plain)
+            }
 
             Spacer(minLength: 4)
 
