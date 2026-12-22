@@ -1,22 +1,53 @@
 import CoreGraphics
 import Foundation
 
-enum HandGestureAction: String, Equatable, Sendable {
+enum HandGestureAction: String, CaseIterable, Identifiable, Equatable, Sendable {
     case playPause
     case previousSection
     case nextSection
     case faster
     case slower
+    case toggleFocusMode
+    case hideOverlay
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .playPause: "Play / Pause"
+        case .previousSection: "Previous Section"
+        case .nextSection: "Next Section"
+        case .faster: "Faster Scroll"
+        case .slower: "Slower Scroll"
+        case .toggleFocusMode: "Toggle Focus Mode"
+        case .hideOverlay: "Hide Overlay"
+        }
+    }
 
     var feedbackLabel: String {
         switch self {
         case .playPause: "Palm · Play/Pause"
         case .previousSection: "Swipe Left · Prev"
-        case .nextSection: "Swipe Right · Next"
+        case .nextSection: "Next Section"
         case .faster: "Thumb Up · Faster"
         case .slower: "Thumb Down · Slower"
+        case .toggleFocusMode: "Pinch · Focus Mode"
+        case .hideOverlay: "Fist · Hide"
         }
     }
+}
+
+struct HandGestureMapping: Equatable, Sendable {
+    var openPalm: HandGestureAction = .playPause
+    var twoFingers: HandGestureAction = .nextSection
+    var pinch: HandGestureAction = .toggleFocusMode
+    var closedFist: HandGestureAction = .hideOverlay
+    var thumbUp: HandGestureAction = .faster
+    var thumbDown: HandGestureAction = .slower
+    var swipeLeft: HandGestureAction = .previousSection
+    var swipeRight: HandGestureAction = .nextSection
+
+    static let `default` = HandGestureMapping()
 }
 
 struct HandLandmark: Equatable, Sendable {
@@ -74,7 +105,7 @@ struct HandPoseSample: Equatable, Sendable {
 struct HandGestureConfiguration: Equatable, Sendable {
     /// Minimum Vision confidence required for landmarks to be accepted.
     var minConfidence: Float = 0.60
-    /// How long a static pose (open palm, thumb up, thumb down) must be held before firing.
+    /// How long a static pose must be held before firing.
     var holdDuration: TimeInterval = 0.45
     /// Cooldown after any gesture fires before another gesture can trigger.
     var cooldownDuration: TimeInterval = 1.20
@@ -84,20 +115,27 @@ struct HandGestureConfiguration: Equatable, Sendable {
     var minSwipeDistance: CGFloat = 0.18
     /// Maximum vertical-to-horizontal ratio allowed for a horizontal swipe.
     var maxSwipeVerticalRatio: CGFloat = 0.65
+    /// Maximum normalized distance between thumb tip and index tip for a pinch gesture.
+    var maxPinchDistance: CGFloat = 0.055
+    /// Customizable mapping from detected gestures to teleprompter actions.
+    var mapping: HandGestureMapping = .default
 
     static let `default` = HandGestureConfiguration()
 }
 
 /// Pure Swift hand gesture classifier with confidence gating, short-hold filtering,
-/// horizontal swipe detection, and post-trigger cooldown to prevent accidental activations.
+/// horizontal swipe detection, custom action mapping, and post-trigger cooldown.
 struct HandGestureClassifier: Sendable {
     enum StaticPose: Equatable, Sendable {
         case openPalm
+        case twoFingers
+        case pinch
+        case closedFist
         case thumbUp
         case thumbDown
     }
 
-    let configuration: HandGestureConfiguration
+    var configuration: HandGestureConfiguration
 
     private var activeStaticPose: StaticPose?
     private var staticPoseStartTime: TimeInterval?
@@ -115,35 +153,28 @@ struct HandGestureClassifier: Sendable {
         wristHistory.removeAll()
     }
 
-    /// Call when a frame contains no detected hand so incomplete holds/swipes reset cleanly.
     mutating func processNoHand(at timestamp: TimeInterval) {
         activeStaticPose = nil
         staticPoseStartTime = nil
         wristHistory.removeAll { timestamp - $0.timestamp > configuration.swipeWindow }
     }
 
-    /// Evaluates a single hand pose sample and returns a gesture action only when
-    /// confidence, hold/swipe thresholds, and cooldown requirements are all met.
     mutating func process(_ sample: HandPoseSample) -> HandGestureAction? {
-        // 1. Cooldown check
         if let lastTriggerTime, sample.timestamp - lastTriggerTime < configuration.cooldownDuration {
             return nil
         }
 
-        // 2. Wrist confidence gate (required for both swipe and static poses)
         guard sample.wrist.confidence >= configuration.minConfidence else {
             activeStaticPose = nil
             staticPoseStartTime = nil
             return nil
         }
 
-        // 3. Evaluate horizontal swipe first (quick deliberate left/right wave)
         if let swipeAction = detectSwipe(wrist: sample.wrist.point, timestamp: sample.timestamp) {
             recordTrigger(at: sample.timestamp)
             return swipeAction
         }
 
-        // 4. Evaluate static held poses (require all finger landmarks above confidence threshold)
         guard let detectedPose = classifyStaticPose(sample) else {
             activeStaticPose = nil
             staticPoseStartTime = nil
@@ -153,11 +184,7 @@ struct HandGestureClassifier: Sendable {
         if activeStaticPose == detectedPose, let start = staticPoseStartTime {
             if sample.timestamp - start >= configuration.holdDuration {
                 recordTrigger(at: sample.timestamp)
-                switch detectedPose {
-                case .openPalm: return .playPause
-                case .thumbUp: return .faster
-                case .thumbDown: return .slower
-                }
+                return mappedAction(for: detectedPose)
             }
         } else {
             activeStaticPose = detectedPose
@@ -185,14 +212,25 @@ struct HandGestureClassifier: Sendable {
         let ringCurled = isFingerCurled(tip: sample.ringTip.point, pip: sample.ringPIP.point, mcp: sample.ringMCP.point, wrist: wrist)
         let littleCurled = isFingerCurled(tip: sample.littleTip.point, pip: sample.littlePIP.point, mcp: sample.littleMCP.point, wrist: wrist)
 
-        // Open palm: all 4 fingers extended and thumb extended outward away from the palm.
+        // 1. Pinch: thumb tip and index tip touching while remaining fingers are extended/relaxed.
+        let pinchDist = distance(sample.thumbTip.point, sample.indexTip.point)
+        if pinchDist <= configuration.maxPinchDistance && (middleExtended || ringExtended || littleExtended) {
+            return .pinch
+        }
+
+        // 2. Open palm: all 4 fingers extended and thumb spread outward.
         let thumbSpread = distance(sample.thumbTip.point, sample.indexMCP.point) > distance(sample.thumbIP.point, sample.indexMCP.point) * 0.95
             && distance(sample.thumbTip.point, wrist) > distance(sample.thumbMP.point, wrist) * 1.05
         if indexExtended && middleExtended && ringExtended && littleExtended && thumbSpread {
             return .openPalm
         }
 
-        // Thumb up / down: all 4 fingers curled, thumb strongly vertical.
+        // 3. Two fingers (index + middle extended, ring + little curled).
+        if indexExtended && middleExtended && ringCurled && littleCurled {
+            return .twoFingers
+        }
+
+        // 4. Four fingers curled -> Thumb Up, Thumb Down, or Closed Fist.
         let fourFingersCurled = indexCurled && middleCurled && ringCurled && littleCurled
         guard fourFingersCurled else { return nil }
 
@@ -200,18 +238,32 @@ struct HandGestureClassifier: Sendable {
         let thumbDY = sample.thumbTip.point.y - sample.thumbMP.point.y
         let thumbExtended = distance(sample.thumbTip.point, wrist) > distance(sample.thumbIP.point, wrist) * 1.05
 
-        guard thumbExtended, abs(thumbDY) > 0.06, abs(thumbDY) > thumbDX * 1.1 else {
-            return nil
+        if thumbExtended, abs(thumbDY) > 0.06, abs(thumbDY) > thumbDX * 1.1 {
+            if thumbDY > 0 && sample.thumbTip.point.y > sample.indexMCP.point.y {
+                return .thumbUp
+            }
+            if thumbDY < 0 && sample.thumbTip.point.y < sample.littleMCP.point.y {
+                return .thumbDown
+            }
         }
 
-        if thumbDY > 0 && sample.thumbTip.point.y > sample.indexMCP.point.y {
-            return .thumbUp
-        }
-        if thumbDY < 0 && sample.thumbTip.point.y < sample.littleMCP.point.y {
-            return .thumbDown
+        // Thumb tucked in near the curled fingers -> Closed Fist.
+        if distance(sample.thumbTip.point, sample.indexPIP.point) < 0.14 || !thumbExtended {
+            return .closedFist
         }
 
         return nil
+    }
+
+    private func mappedAction(for pose: StaticPose) -> HandGestureAction {
+        switch pose {
+        case .openPalm: configuration.mapping.openPalm
+        case .twoFingers: configuration.mapping.twoFingers
+        case .pinch: configuration.mapping.pinch
+        case .closedFist: configuration.mapping.closedFist
+        case .thumbUp: configuration.mapping.thumbUp
+        case .thumbDown: configuration.mapping.thumbDown
+        }
     }
 
     private mutating func detectSwipe(wrist: CGPoint, timestamp: TimeInterval) -> HandGestureAction? {
@@ -231,8 +283,7 @@ struct HandGestureClassifier: Sendable {
             return nil
         }
 
-        // Vision coordinates have x increasing left-to-right in the mirrored front-camera view.
-        return dx < 0 ? .previousSection : .nextSection
+        return dx < 0 ? configuration.mapping.swipeLeft : configuration.mapping.swipeRight
     }
 
     private mutating func recordTrigger(at timestamp: TimeInterval) {

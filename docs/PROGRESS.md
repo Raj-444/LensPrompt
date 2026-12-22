@@ -20,7 +20,7 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 | 8 | Music Controls (Expanded) | `[x]` Done | Artwork, playback progress, app badge, volume controls (`MusicModuleTests`) |
 | 9 | Clipboard Manager & System Monitor | `[x]` Done | 2 unit tests passing (`ClipboardAndSystemMonitorTests`) |
 | 10 | Calendar & Reminders + Weather | `[x]` Done | EventKit Reminders + WeatherKit/Local Time with offline fallback (`WeatherAndRemindersTests`) |
-| 11 | Hand Gestures (Expanded) | `[~]` Foundation built | Palm, Swipe L/R, Thumb Up/Down done; Two-finger, Pinch, Fist, custom mapping pending |
+| 11 | Hand Gestures (Expanded) | `[x]` Done | Two Fingers, Pinch, Closed Fist, custom mapping, hold & cooldown settings (`HandGestureClassifierTests`) |
 | 12 | Advanced AI (Optional / Future) | `[ ]` Not started | — |
 | 13 | Integration, Testing & Release | `[~]` Pipeline ready | Release DMG script (`scripts/build_dmg.sh`) working; final pass after Phases 6–11 |
 
@@ -95,10 +95,10 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 - [x] Read-only Reminders provider (`EventKitRemindersProvider` with Swift 6 nonisolated bridging)
 - [x] Weather & Quick Info (`WeatherEngine` with `WeatherKit`, local time, and graceful offline/unprovisioned fallback)
 
-### Phase 11 — Hand Gestures (Expansion)
+### Phase 11 — Hand Gestures
 - [x] Vision hand pose detection (in-memory only, ~10 FPS), Open Palm, Swipe L/R, Thumb Up/Down, confidence/hold/cooldown guards
-- [ ] Two Fingers (next section), Pinch (configurable), Closed Fist (hide overlay)
-- [ ] Custom gesture mapping + sensitivity & cooldown sliders in Settings
+- [x] Two Fingers (next section), Pinch (configurable), Closed Fist (hide overlay)
+- [x] Custom gesture mapping + hold duration & cooldown sliders in Settings → Modules
 
 ### Phase 12 — Advanced AI (Future / Optional)
 - [ ] Extensible local-first AI service protocol (Script Assistant, Speech Analytics, Filler Word Detection)

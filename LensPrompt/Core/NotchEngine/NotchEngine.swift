@@ -76,6 +76,7 @@ final class NotchEngine {
         }
         voiceTrackingEngine.updateAlignmentSensitivity(preferences.recognitionSensitivity)
         voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
+        handGestureEngine.updateConfiguration(preferences.handGestureConfiguration)
         moduleRegistry.setEnabled(preferences.handGesturesEnabled, for: .handGestures)
         moduleRegistry.setEnabled(preferences.musicModuleEnabled, for: .music)
         moduleRegistry.setEnabled(preferences.productivityModuleEnabled, for: .productivity)
@@ -407,6 +408,10 @@ final class NotchEngine {
             scrollEngine.increaseSpeed()
         case .slower:
             scrollEngine.decreaseSpeed()
+        case .toggleFocusMode:
+            toggleFocusMode()
+        case .hideOverlay:
+            hide()
         }
     }
 

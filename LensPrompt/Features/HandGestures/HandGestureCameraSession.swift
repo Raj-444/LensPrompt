@@ -40,9 +40,19 @@ final class HandGestureCameraSession: NSObject, AVCaptureVideoDataOutputSampleBu
 
     private let onAction: @Sendable (HandGestureAction) -> Void
 
-    init(onAction: @escaping @Sendable (HandGestureAction) -> Void) {
+    init(
+        configuration: HandGestureConfiguration = .default,
+        onAction: @escaping @Sendable (HandGestureAction) -> Void
+    ) {
+        self.classifier = HandGestureClassifier(configuration: configuration)
         self.onAction = onAction
         super.init()
+    }
+
+    func updateConfiguration(_ configuration: HandGestureConfiguration) {
+        processingQueue.async {
+            self.classifier.configuration = configuration
+        }
     }
 
     func start() throws {

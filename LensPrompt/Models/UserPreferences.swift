@@ -183,6 +183,9 @@ final class UserPreferences {
         static let clipboardEnabled = "lensprompt.clipboardEnabled"
         static let systemMonitorEnabled = "lensprompt.systemMonitorEnabled"
         static let weatherEnabled = "lensprompt.weatherEnabled"
+        static let gestureHoldDuration = "lensprompt.gestureHoldDuration"
+        static let gestureCooldownDuration = "lensprompt.gestureCooldownDuration"
+        static let gesturePinchAction = "lensprompt.gesturePinchAction"
         static let dailyFocusGoal = "lensprompt.dailyFocusGoal"
         static let breakRemindersEnabled = "lensprompt.breakRemindersEnabled"
     }
@@ -309,6 +312,26 @@ final class UserPreferences {
         didSet { defaults.set(weatherEnabled, forKey: Keys.weatherEnabled) }
     }
 
+    var gestureHoldDuration: Double {
+        didSet { defaults.set(min(max(gestureHoldDuration, 0.25), 1.0), forKey: Keys.gestureHoldDuration) }
+    }
+
+    var gestureCooldownDuration: Double {
+        didSet { defaults.set(min(max(gestureCooldownDuration, 0.6), 2.5), forKey: Keys.gestureCooldownDuration) }
+    }
+
+    var gesturePinchAction: HandGestureAction {
+        didSet { defaults.set(gesturePinchAction.rawValue, forKey: Keys.gesturePinchAction) }
+    }
+
+    var handGestureConfiguration: HandGestureConfiguration {
+        var config = HandGestureConfiguration.default
+        config.holdDuration = gestureHoldDuration
+        config.cooldownDuration = gestureCooldownDuration
+        config.mapping.pinch = gesturePinchAction
+        return config
+    }
+
     var dailyFocusGoal: Int {
         didSet { defaults.set(min(max(dailyFocusGoal, 1), 20), forKey: Keys.dailyFocusGoal) }
     }
@@ -365,6 +388,12 @@ final class UserPreferences {
         self.clipboardEnabled = defaults.bool(forKey: Keys.clipboardEnabled)
         self.systemMonitorEnabled = defaults.bool(forKey: Keys.systemMonitorEnabled)
         self.weatherEnabled = defaults.bool(forKey: Keys.weatherEnabled)
+        let storedHold = defaults.object(forKey: Keys.gestureHoldDuration) as? Double
+        self.gestureHoldDuration = min(max(storedHold ?? 0.45, 0.25), 1.0)
+        let storedCooldown = defaults.object(forKey: Keys.gestureCooldownDuration) as? Double
+        self.gestureCooldownDuration = min(max(storedCooldown ?? 1.20, 0.6), 2.5)
+        self.gesturePinchAction = defaults.string(forKey: Keys.gesturePinchAction)
+            .flatMap(HandGestureAction.init(rawValue:)) ?? .toggleFocusMode
         let storedGoal = defaults.object(forKey: Keys.dailyFocusGoal) as? Int
         self.dailyFocusGoal = min(max(storedGoal ?? 4, 1), 20)
         self.breakRemindersEnabled = (defaults.object(forKey: Keys.breakRemindersEnabled) as? Bool) ?? true

@@ -319,6 +319,39 @@ struct SettingsView: View {
                             .foregroundStyle(notchEngine.handGestureEngine.isCameraActive ? .green : .secondary)
                     }
 
+                    Picker("Pinch gesture action", selection: $preferences.gesturePinchAction) {
+                        ForEach(HandGestureAction.allCases) { action in
+                            Text(action.label).tag(action)
+                        }
+                    }
+                    .onChange(of: preferences.gesturePinchAction) { _, _ in
+                        notchEngine.handGestureEngine.updateConfiguration(preferences.handGestureConfiguration)
+                    }
+
+                    HStack {
+                        Text("Hold duration")
+                        Slider(value: $preferences.gestureHoldDuration, in: 0.25...1.0, step: 0.05)
+                        Text(String(format: "%.2fs", preferences.gestureHoldDuration))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                    .onChange(of: preferences.gestureHoldDuration) { _, _ in
+                        notchEngine.handGestureEngine.updateConfiguration(preferences.handGestureConfiguration)
+                    }
+
+                    HStack {
+                        Text("Cooldown")
+                        Slider(value: $preferences.gestureCooldownDuration, in: 0.6...2.5, step: 0.1)
+                        Text(String(format: "%.1fs", preferences.gestureCooldownDuration))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                    .onChange(of: preferences.gestureCooldownDuration) { _, _ in
+                        notchEngine.handGestureEngine.updateConfiguration(preferences.handGestureConfiguration)
+                    }
+
                     if let message = notchEngine.handGestureEngine.permissionState.userMessage {
                         Text(message)
                             .font(.caption)
@@ -331,6 +364,9 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("• Open palm (hold): Play / Pause")
+                    Text("• Two fingers (hold): Next section")
+                    Text("• Pinch (hold): \(preferences.gesturePinchAction.label)")
+                    Text("• Closed fist (hold): Hide overlay")
                     Text("• Swipe left / right: Previous / Next section")
                     Text("• Thumb up / down (hold): Faster / Slower")
                 }

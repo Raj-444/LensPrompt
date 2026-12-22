@@ -157,4 +157,88 @@ struct HandGestureClassifierTests {
         #expect(!engine.isCameraActive)
         #expect(engine.permissionState == .unknown)
     }
+
+    @Test
+    func detectsTwoFingersPinchClosedFistAndCustomMapping() {
+        var config = HandGestureConfiguration.default
+        config.mapping.pinch = .playPause
+        var classifier = HandGestureClassifier(configuration: config)
+
+        // Two fingers (index + middle extended, ring + little curled)
+        let twoFingers = HandPoseSample(
+            timestamp: 0.0,
+            wrist: HandLandmark(x: 0.50, y: 0.20),
+            thumbMP: HandLandmark(x: 0.45, y: 0.30),
+            thumbIP: HandLandmark(x: 0.48, y: 0.34),
+            thumbTip: HandLandmark(x: 0.50, y: 0.35),
+            indexMCP: HandLandmark(x: 0.46, y: 0.42),
+            indexPIP: HandLandmark(x: 0.45, y: 0.56),
+            indexTip: HandLandmark(x: 0.44, y: 0.72),
+            middleMCP: HandLandmark(x: 0.52, y: 0.44),
+            middlePIP: HandLandmark(x: 0.53, y: 0.58),
+            middleTip: HandLandmark(x: 0.54, y: 0.74),
+            ringMCP: HandLandmark(x: 0.57, y: 0.40),
+            ringPIP: HandLandmark(x: 0.58, y: 0.44),
+            ringTip: HandLandmark(x: 0.56, y: 0.36),
+            littleMCP: HandLandmark(x: 0.61, y: 0.36),
+            littlePIP: HandLandmark(x: 0.62, y: 0.40),
+            littleTip: HandLandmark(x: 0.59, y: 0.33)
+        )
+        #expect(classifier.classifyStaticPose(twoFingers) == .twoFingers)
+
+        // Pinch (thumb tip & index tip touching, middle/ring/little extended)
+        let pinch = HandPoseSample(
+            timestamp: 0.0,
+            wrist: HandLandmark(x: 0.50, y: 0.20),
+            thumbMP: HandLandmark(x: 0.44, y: 0.32),
+            thumbIP: HandLandmark(x: 0.45, y: 0.40),
+            thumbTip: HandLandmark(x: 0.47, y: 0.48),
+            indexMCP: HandLandmark(x: 0.46, y: 0.42),
+            indexPIP: HandLandmark(x: 0.46, y: 0.47),
+            indexTip: HandLandmark(x: 0.48, y: 0.49),
+            middleMCP: HandLandmark(x: 0.52, y: 0.44),
+            middlePIP: HandLandmark(x: 0.53, y: 0.58),
+            middleTip: HandLandmark(x: 0.54, y: 0.74),
+            ringMCP: HandLandmark(x: 0.57, y: 0.42),
+            ringPIP: HandLandmark(x: 0.58, y: 0.56),
+            ringTip: HandLandmark(x: 0.59, y: 0.70),
+            littleMCP: HandLandmark(x: 0.61, y: 0.38),
+            littlePIP: HandLandmark(x: 0.63, y: 0.50),
+            littleTip: HandLandmark(x: 0.65, y: 0.62)
+        )
+        #expect(classifier.classifyStaticPose(pinch) == .pinch)
+        #expect(classifier.process(pinch) == nil)
+        let pinchHeld = HandPoseSample(
+            timestamp: 0.55,
+            wrist: pinch.wrist,
+            thumbMP: pinch.thumbMP, thumbIP: pinch.thumbIP, thumbTip: pinch.thumbTip,
+            indexMCP: pinch.indexMCP, indexPIP: pinch.indexPIP, indexTip: pinch.indexTip,
+            middleMCP: pinch.middleMCP, middlePIP: pinch.middlePIP, middleTip: pinch.middleTip,
+            ringMCP: pinch.ringMCP, ringPIP: pinch.ringPIP, ringTip: pinch.ringTip,
+            littleMCP: pinch.littleMCP, littlePIP: pinch.littlePIP, littleTip: pinch.littleTip
+        )
+        #expect(classifier.process(pinchHeld) == .playPause)
+
+        // Closed fist (all 4 fingers curled, thumb tucked)
+        let fist = HandPoseSample(
+            timestamp: 2.0,
+            wrist: HandLandmark(x: 0.50, y: 0.25),
+            thumbMP: HandLandmark(x: 0.45, y: 0.34),
+            thumbIP: HandLandmark(x: 0.47, y: 0.39),
+            thumbTip: HandLandmark(x: 0.50, y: 0.38),
+            indexMCP: HandLandmark(x: 0.47, y: 0.42),
+            indexPIP: HandLandmark(x: 0.48, y: 0.46),
+            indexTip: HandLandmark(x: 0.48, y: 0.37),
+            middleMCP: HandLandmark(x: 0.51, y: 0.43),
+            middlePIP: HandLandmark(x: 0.52, y: 0.47),
+            middleTip: HandLandmark(x: 0.51, y: 0.37),
+            ringMCP: HandLandmark(x: 0.55, y: 0.41),
+            ringPIP: HandLandmark(x: 0.56, y: 0.45),
+            ringTip: HandLandmark(x: 0.55, y: 0.36),
+            littleMCP: HandLandmark(x: 0.59, y: 0.38),
+            littlePIP: HandLandmark(x: 0.60, y: 0.42),
+            littleTip: HandLandmark(x: 0.59, y: 0.34)
+        )
+        #expect(classifier.classifyStaticPose(fist) == .closedFist)
+    }
 }

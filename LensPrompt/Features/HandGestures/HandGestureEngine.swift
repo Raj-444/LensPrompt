@@ -47,6 +47,7 @@ final class HandGestureEngine: LensPromptModule {
 
     private var isEnabled = false
     private var isPrompterVisible = false
+    private var configuration = HandGestureConfiguration.default
     private var cameraSession: HandGestureCameraSession?
     private var activationTask: Task<Void, Never>?
     private var feedbackClearTask: Task<Void, Never>?
@@ -72,6 +73,11 @@ final class HandGestureEngine: LensPromptModule {
                 self.syncCameraLifecycle()
             }
         }
+    }
+
+    func updateConfiguration(_ newConfig: HandGestureConfiguration) {
+        configuration = newConfig
+        cameraSession?.updateConfiguration(newConfig)
     }
 
     func setPrompterVisible(_ visible: Bool) {
@@ -112,7 +118,7 @@ final class HandGestureEngine: LensPromptModule {
                 return
             }
 
-            let session = HandGestureCameraSession { [weak self] action in
+            let session = HandGestureCameraSession(configuration: self.configuration) { [weak self] action in
                 Task { @MainActor [weak self] in
                     self?.handleTriggeredGesture(action)
                 }
