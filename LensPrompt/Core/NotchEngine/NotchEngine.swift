@@ -13,6 +13,7 @@ final class NotchEngine {
     let scrollEngine = ManualScrollEngine()
     let voiceTrackingEngine = VoiceTrackingEngine()
     let handGestureEngine = HandGestureEngine()
+    let musicEngine = MusicEngine()
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
@@ -60,11 +61,17 @@ final class NotchEngine {
         voiceTrackingEngine.updateAlignmentSensitivity(preferences.recognitionSensitivity)
         voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
         handGestureEngine.setEnabled(preferences.handGesturesEnabled)
+        musicEngine.setEnabled(preferences.musicModuleEnabled)
     }
 
     func setHandGesturesEnabled(_ enabled: Bool) {
         preferences.handGesturesEnabled = enabled
         handGestureEngine.setEnabled(enabled)
+    }
+
+    func setMusicModuleEnabled(_ enabled: Bool) {
+        preferences.musicModuleEnabled = enabled
+        musicEngine.setEnabled(enabled)
     }
 
     func setPrompterMode(_ mode: PrompterMode) {
@@ -167,6 +174,7 @@ final class NotchEngine {
         panel?.orderFrontRegardless()
         isVisible = true
         handGestureEngine.setPrompterVisible(true)
+        musicEngine.setPrompterVisible(true)
     }
 
     func hide() {
@@ -175,6 +183,7 @@ final class NotchEngine {
         scrollEngine.setHovering(false)
         voiceTrackingEngine.stopTracking()
         handGestureEngine.setPrompterVisible(false)
+        musicEngine.setPrompterVisible(false)
         panel?.orderOut(nil)
         isVisible = false
     }
@@ -241,6 +250,7 @@ final class NotchEngine {
             scrollEngine: scrollEngine,
             voiceTrackingEngine: voiceTrackingEngine,
             handGestureEngine: handGestureEngine,
+            musicEngine: musicEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
             },
@@ -331,6 +341,7 @@ final class NotchEngine {
                 self?.persistCurrentReadingPosition()
                 self?.voiceTrackingEngine.stopTracking()
                 self?.handGestureEngine.stopCamera()
+                self?.musicEngine.stopPolling()
             }
         }
     }

@@ -11,6 +11,7 @@ struct NotchOverlayView: View {
     let scrollEngine: ManualScrollEngine
     let voiceTrackingEngine: VoiceTrackingEngine
     let handGestureEngine: HandGestureEngine
+    let musicEngine: MusicEngine
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
@@ -97,6 +98,12 @@ struct NotchOverlayView: View {
                         .padding(.top, 4)
                 }
 
+                if preferences.musicModuleEnabled && !isPrompterActivelyReading {
+                    musicNotchStrip
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                }
+
                 controlBar
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
@@ -130,6 +137,16 @@ struct NotchOverlayView: View {
             wordYPositions = [:]
             voiceScrollOffset = 0
         }
+        .onAppear {
+            musicEngine.setPrompterReading(isPrompterActivelyReading)
+        }
+        .onChange(of: isPrompterActivelyReading) { _, isReading in
+            musicEngine.setPrompterReading(isReading)
+        }
+    }
+
+    private var isPrompterActivelyReading: Bool {
+        scrollEngine.isPlayingOrCountingDown || voiceTrackingEngine.isListening
     }
 
     // MARK: - Manual Mode Viewport
@@ -686,6 +703,160 @@ struct NotchOverlayView: View {
         }
 
         return nil
+    }
+
+    // MARK: - Optional Music Strip (Shown Only When Prompter Is Not Reading)
+
+    @ViewBuilder
+    private var musicNotchStrip: some View {
+        switch musicEngine.state {
+        case .active(let track):
+            HStack(spacing: 8) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.95))
+                        .lineLimit(1)
+                    if !track.artist.isEmpty {
+                        Text(track.artist)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.62))
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 4) {
+                    Button {
+                        musicEngine.previousTrack()
+                    } label: {
+                        Image(systemName: "backward.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(width: 22, height: 22)
+                            .background(.white.opacity(0.1), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Previous track")
+
+                    Button {
+                        musicEngine.playPause()
+                    } label: {
+                        Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(.white.opacity(0.18), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(track.isPlaying ? "Pause \(track.player.displayName)" : "Play \(track.player.displayName)")
+
+                    Button {
+                        musicEngine.nextTrack()
+                    } label: {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(width: 22, height: 22)
+                            .background(.white.opacity(0.1), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Next track")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("\(track.player.displayName): \(track.title) by \(track.artist)")
+
+        case .idle(let player):
+            HStack(spacing: 6) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.55))
+                Text("\(player.displayName) is open — nothing playing")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    musicEngine.playPause()
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 20, height: 20)
+                        .background(.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play \(player.displayName)")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+        case .permissionDenied(let player):
+            HStack(spacing: 8) {
+                Image(systemName: "lock.slash.fill")
+                    .foregroundStyle(.yellow)
+                Text("Automation permission denied for \(player.displayName).")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button("Open Settings") {
+                    musicEngine.openAutomationSettings()
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(.white, in: Capsule())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open Automation Privacy Settings")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+        case .noPlayerRunning:
+            HStack(spacing: 6) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.45))
+                Text("Apple Music & Spotify are closed")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+        case .error(let message):
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.orange)
+                Text(message)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+        case .disabled:
+            EmptyView()
+        }
     }
 }
 

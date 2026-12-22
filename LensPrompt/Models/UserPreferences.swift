@@ -177,6 +177,7 @@ final class UserPreferences {
         static let selectedMicrophoneUID = "lensprompt.selectedMicrophoneUID"
         static let recognitionSensitivity = "lensprompt.recognitionSensitivity"
         static let handGesturesEnabled = "lensprompt.handGesturesEnabled"
+        static let musicModuleEnabled = "lensprompt.musicModuleEnabled"
     }
 
     private let defaults: UserDefaults
@@ -274,6 +275,11 @@ final class UserPreferences {
         didSet { defaults.set(handGesturesEnabled, forKey: Keys.handGesturesEnabled) }
     }
 
+    /// Optional Music module for Apple Music and Spotify (off by default per PRD addendum).
+    var musicModuleEnabled: Bool {
+        didSet { defaults.set(musicModuleEnabled, forKey: Keys.musicModuleEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -316,6 +322,7 @@ final class UserPreferences {
         let storedSensitivity = defaults.object(forKey: Keys.recognitionSensitivity) as? Double
         self.recognitionSensitivity = min(max(storedSensitivity ?? 0.50, 0.35), 0.70)
         self.handGesturesEnabled = defaults.bool(forKey: Keys.handGesturesEnabled)
+        self.musicModuleEnabled = defaults.bool(forKey: Keys.musicModuleEnabled)
     }
 
     func resetAppearanceToDefaults() {

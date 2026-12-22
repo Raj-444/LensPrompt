@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>LensPrompt uses Apple Events to display the current track and control playback in Apple Music and Spotify.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>LensPrompt uses your camera on-device to recognize hand gestures for hands-free teleprompter control. Camera frames are processed in memory only and never saved or sent.</string>
 	<key>NSHumanReadableCopyright</key>

@@ -66,6 +66,10 @@ struct LensPromptApp: App {
                 notchEngine.setHandGesturesEnabled(!preferences.handGesturesEnabled)
             }
 
+            Button(preferences.musicModuleEnabled ? "✓ Music Controls" : "Music Controls") {
+                notchEngine.setMusicModuleEnabled(!preferences.musicModuleEnabled)
+            }
+
             Menu("Mode: \(notchEngine.prompterMode.label)") {
                 ForEach(PrompterMode.allCases, id: \.self) { mode in
                     Button {

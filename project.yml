@@ -40,6 +40,7 @@ targets:
         NSMicrophoneUsageDescription: "LensPrompt uses your microphone to listen to your speech and scroll your script automatically."
         NSSpeechRecognitionUsageDescription: "LensPrompt uses on-device speech recognition to match your spoken words with your script."
         NSCameraUsageDescription: "LensPrompt uses your camera on-device to recognize hand gestures for hands-free teleprompter control. Camera frames are processed in memory only and never saved or sent."
+        NSAppleEventsUsageDescription: "LensPrompt uses Apple Events to display the current track and control playback in Apple Music and Spotify."
     entitlements:
       path: LensPrompt/App/LensPrompt.entitlements
     settings:

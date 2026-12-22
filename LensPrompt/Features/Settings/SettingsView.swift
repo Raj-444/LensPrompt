@@ -338,8 +338,49 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Music Controls (Apple Music & Spotify)") {
+                Toggle("Enable Music Controls", isOn: Binding(
+                    get: { preferences.musicModuleEnabled },
+                    set: { notchEngine.setMusicModuleEnabled($0) }
+                ))
+                .accessibilityHint("Shows track title, artist, and playback controls in the notch when the prompter is not running")
+
+                if preferences.musicModuleEnabled {
+                    LabeledContent("Status") {
+                        Text(musicStatusLabel)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if case .permissionDenied = notchEngine.musicEngine.state {
+                        HStack(spacing: 10) {
+                            Button("Open Automation Settings") {
+                                notchEngine.musicEngine.openAutomationSettings()
+                            }
+                            Button("Retry") {
+                                notchEngine.musicEngine.retryAfterPermissionChange()
+                            }
+                        }
+                    }
+                }
+
+                Text("Off by default. Uses public Apple Events for Apple Music and Spotify only (no private APIs), never launches closed apps, and automatically hides while you are reading a script.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private var musicStatusLabel: String {
+        switch notchEngine.musicEngine.state {
+        case .disabled: "Disabled"
+        case .noPlayerRunning: "Apple Music & Spotify closed"
+        case .idle(let app): "\(app.displayName) open (idle)"
+        case .active(let track): "\(track.player.displayName): \(track.title)"
+        case .permissionDenied(let app): "Permission denied for \(app.displayName)"
+        case .error(let message): message
+        }
     }
 
     // MARK: - Shortcuts
