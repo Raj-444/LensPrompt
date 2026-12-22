@@ -173,6 +173,10 @@ struct DashboardView: View {
                 }
                 .listStyle(.sidebar)
             }
+
+            Divider()
+
+            modulesSidebarPanel
         }
         .toolbar {
             ToolbarItemGroup {
@@ -192,8 +196,79 @@ struct DashboardView: View {
                 .keyboardShortcut("i", modifiers: .command)
                 .help("Import TXT or Markdown files (⌘I)")
                 .accessibilityLabel("Import TXT or Markdown script")
+
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .help("Open Settings (⌘,)")
+                .accessibilityLabel("Open Settings")
             }
         }
+    }
+
+    private var modulesSidebarPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Optional Modules")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                SettingsLink {
+                    Text("Configure")
+                        .font(.caption)
+                }
+                .buttonStyle(.link)
+            }
+
+            moduleToggleRow(
+                title: "Hand Gestures",
+                icon: "hand.raised.fill",
+                isOn: Binding(
+                    get: { notchEngine.preferences.handGesturesEnabled },
+                    set: { notchEngine.setHandGesturesEnabled($0) }
+                )
+            )
+
+            moduleToggleRow(
+                title: "Music Controls",
+                icon: "music.note",
+                isOn: Binding(
+                    get: { notchEngine.preferences.musicModuleEnabled },
+                    set: { notchEngine.setMusicModuleEnabled($0) }
+                )
+            )
+
+            moduleToggleRow(
+                title: "Productivity",
+                icon: "timer",
+                isOn: Binding(
+                    get: { notchEngine.preferences.productivityModuleEnabled },
+                    set: { notchEngine.setProductivityModuleEnabled($0) }
+                )
+            )
+
+            moduleToggleRow(
+                title: "File Shelf",
+                icon: "tray.and.arrow.down.fill",
+                isOn: Binding(
+                    get: { notchEngine.preferences.fileShelfEnabled },
+                    set: { notchEngine.setFileShelfEnabled($0) }
+                )
+            )
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.quaternary.opacity(0.25))
+    }
+
+    private func moduleToggleRow(title: String, icon: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Label(title, systemImage: icon)
+                .font(.callout)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .accessibilityLabel(title)
     }
 
     private var emptyDetailView: some View {
