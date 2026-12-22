@@ -1,28 +1,42 @@
 import AppKit
 import Foundation
 import Observation
+import SwiftData
 
 enum ProductivityItemKind: String, CaseIterable, Equatable, Sendable {
     case pomodoro
+    case countdown
+    case stopwatch
     case calendar
 
     var label: String {
         switch self {
         case .pomodoro: "Pomodoro"
+        case .countdown: "Countdown"
+        case .stopwatch: "Stopwatch"
         case .calendar: "Next Event"
         }
     }
 
-    var toggled: ProductivityItemKind {
+    var systemImage: String {
         switch self {
-        case .pomodoro: .calendar
-        case .calendar: .pomodoro
+        case .pomodoro: "timer"
+        case .countdown: "hourglass"
+        case .stopwatch: "stopwatch"
+        case .calendar: "calendar"
         }
+    }
+
+    var toggled: ProductivityItemKind {
+        let all = Self.allCases
+        guard let idx = all.firstIndex(of: self) else { return .pomodoro }
+        return all[(idx + 1) % all.count]
     }
 }
 
-/// Optional Productivity module (off by default) combining a Pomodoro timer and a
-/// read-only EventKit next-meeting countdown, displaying strictly one compact item at a time.
+/// Optional Productivity module (off by default) combining Pomodoro, Custom Countdown,
+/// Stopwatch, Quick Tasks/Streaks (SwiftData), break reminders, and read-only EventKit
+/// next-meeting countdown, displaying strictly one compact item at a time in the notch.
 @MainActor
 @Observable
 final class ProductivityEngine: LensPromptModule {
@@ -35,14 +49,20 @@ final class ProductivityEngine: LensPromptModule {
     func stopModuleWork() {
         stopAll()
     }
+
     let pomodoro: PomodoroTimer
+    let countdown = CustomCountdownTimer(minutes: 10)
+    let stopwatch = StopwatchTimer()
 
     private(set) var activeItem: ProductivityItemKind = .pomodoro
     private(set) var calendarPermission: CalendarPermissionState = .unknown
     private(set) var nextEvent: UpcomingCalendarEvent?
     private(set) var countdownText: String = ""
 
+    var breakRemindersEnabled = true
+
     private let calendarProvider: any CalendarEventProviding
+    private var modelContext: ModelContext?
     private var isEnabled = false
     private var isPrompterVisible = false
     private var isPrompterReading = false
@@ -59,6 +79,17 @@ final class ProductivityEngine: LensPromptModule {
     ) {
         self.pomodoro = pomodoro
         self.calendarProvider = calendarProvider
+
+        self.pomodoro.onPhaseCompleted = { [weak self] finishedPhase, durationSeconds in
+            self?.handlePomodoroPhaseCompleted(finishedPhase, durationSeconds: durationSeconds)
+        }
+        self.countdown.onCompleted = { [weak self] in
+            self?.handleCustomCountdownCompleted()
+        }
+    }
+
+    func attachModelContext(_ context: ModelContext) {
+        self.modelContext = context
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -66,8 +97,7 @@ final class ProductivityEngine: LensPromptModule {
         isEnabled = enabled
 
         if !enabled {
-            pomodoro.pause()
-            stopCalendarRefresh()
+            stopAll()
         } else {
             syncCalendarLifecycle()
         }
@@ -103,6 +133,8 @@ final class ProductivityEngine: LensPromptModule {
 
     func stopAll() {
         pomodoro.pause()
+        countdown.pause()
+        stopwatch.pause()
         stopCalendarRefresh()
     }
 
@@ -134,6 +166,39 @@ final class ProductivityEngine: LensPromptModule {
         if let url = URL(string: "x-apple.systemsettings:com.apple.preference.security?Privacy_Calendars") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    private func handlePomodoroPhaseCompleted(_ finishedPhase: PomodoroPhase, durationSeconds: Int) {
+        if let modelContext {
+            let record = FocusSessionRecord(
+                phase: finishedPhase,
+                durationSeconds: durationSeconds,
+                completedAt: .now
+            )
+            modelContext.insert(record)
+            try? modelContext.save()
+        }
+
+        guard breakRemindersEnabled else { return }
+        if finishedPhase == .focus {
+            ProductivityNotificationService.sendReminder(
+                title: "Focus Session Complete",
+                body: "Great work! Time for a \(pomodoro.phase.label.lowercased())."
+            )
+        } else {
+            ProductivityNotificationService.sendReminder(
+                title: "Break Complete",
+                body: "Ready to start your next focus session?"
+            )
+        }
+    }
+
+    private func handleCustomCountdownCompleted() {
+        guard breakRemindersEnabled else { return }
+        ProductivityNotificationService.sendReminder(
+            title: "Countdown Finished",
+            body: "Your LensPrompt countdown timer has reached 00:00."
+        )
     }
 
     private func syncCalendarLifecycle() {

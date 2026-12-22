@@ -4,7 +4,7 @@ import SwiftData
 @MainActor
 enum ScriptStorageService {
     static func makeModelContainer(inMemory: Bool = false) throws -> ModelContainer {
-        let schema = Schema([Script.self])
+        let schema = Schema([Script.self, QuickTask.self, FocusSessionRecord.self])
         let configuration = ModelConfiguration(
             schema: schema,
             isStoredInMemoryOnly: inMemory

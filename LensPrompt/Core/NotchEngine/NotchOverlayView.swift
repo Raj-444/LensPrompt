@@ -989,10 +989,10 @@ struct NotchOverlayView: View {
                     Button {
                         productivityEngine.selectItem(item)
                     } label: {
-                        Image(systemName: item == .pomodoro ? "timer" : "calendar")
+                        Image(systemName: item.systemImage)
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(isSelected ? .black : .white.opacity(0.78))
-                            .frame(width: 22, height: 18)
+                            .frame(width: 20, height: 18)
                             .background(isSelected ? Color.white : Color.clear, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -1004,15 +1004,98 @@ struct NotchOverlayView: View {
             .padding(2)
             .background(.white.opacity(0.1), in: Capsule())
 
-            if productivityEngine.activeItem == .pomodoro {
+            switch productivityEngine.activeItem {
+            case .pomodoro:
                 pomodoroCompactItem
-            } else {
+            case .countdown:
+                countdownCompactItem
+            case .stopwatch:
+                stopwatchCompactItem
+            case .calendar:
                 calendarCompactItem
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var countdownCompactItem: some View {
+        Text("Timer")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.white.opacity(0.65))
+
+        Text(productivityEngine.countdown.formattedRemaining)
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .foregroundStyle(.white)
+
+        Spacer(minLength: 4)
+
+        HStack(spacing: 4) {
+            Button {
+                productivityEngine.countdown.toggleStartPause()
+            } label: {
+                Image(systemName: productivityEngine.countdown.isRunning ? "pause.fill" : "play.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(.white.opacity(0.16), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(productivityEngine.countdown.isRunning ? "Pause countdown" : "Start countdown")
+
+            Button {
+                productivityEngine.countdown.reset()
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 20, height: 20)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reset countdown")
+        }
+    }
+
+    @ViewBuilder
+    private var stopwatchCompactItem: some View {
+        Text("Stopwatch")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.white.opacity(0.65))
+
+        Text(productivityEngine.stopwatch.formattedElapsed)
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .foregroundStyle(.white)
+
+        Spacer(minLength: 4)
+
+        HStack(spacing: 4) {
+            Button {
+                productivityEngine.stopwatch.toggleStartPause()
+            } label: {
+                Image(systemName: productivityEngine.stopwatch.isRunning ? "pause.fill" : "play.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(.white.opacity(0.16), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(productivityEngine.stopwatch.isRunning ? "Pause stopwatch" : "Start stopwatch")
+
+            Button {
+                productivityEngine.stopwatch.reset()
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 20, height: 20)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reset stopwatch")
+        }
     }
 
     @ViewBuilder

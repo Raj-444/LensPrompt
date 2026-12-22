@@ -11,11 +11,15 @@ struct LensPromptApp: App {
 
     init() {
         let prefs = UserPreferences()
+        let engine = NotchEngine(preferences: prefs)
         _preferences = State(initialValue: prefs)
-        _notchEngine = State(initialValue: NotchEngine(preferences: prefs))
+        _notchEngine = State(initialValue: engine)
 
         do {
-            self.modelContainer = try ScriptStorageService.makeModelContainer()
+            let container = try ScriptStorageService.makeModelContainer()
+            self.modelContainer = container
+            engine.productivityEngine.attachModelContext(container.mainContext)
+            engine.productivityEngine.breakRemindersEnabled = prefs.breakRemindersEnabled
         } catch {
             fatalError("Failed to initialize SwiftData ModelContainer: \(error)")
         }

@@ -22,6 +22,7 @@ struct DashboardView: View {
     @State private var importErrorMessage: String?
     @State private var renamingScript: Script?
     @State private var renameDraft = ""
+    @State private var isProductivityDashboardPresented = false
 
     private var filteredScripts: [Script] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -99,6 +100,12 @@ struct DashboardView: View {
             }
         } message: {
             Text(importErrorMessage ?? "")
+        }
+        .sheet(isPresented: $isProductivityDashboardPresented) {
+            ProductivityDashboardView(
+                preferences: notchEngine.preferences,
+                productivityEngine: notchEngine.productivityEngine
+            )
         }
         .onAppear {
             if selectedScriptID == nil {
@@ -269,6 +276,16 @@ struct DashboardView: View {
                     set: { notchEngine.setProductivityModuleEnabled($0) }
                 )
             )
+            if notchEngine.preferences.productivityModuleEnabled {
+                Button {
+                    isProductivityDashboardPresented = true
+                } label: {
+                    Label("Open Productivity Dashboard", systemImage: "chart.bar.doc.horizontal")
+                        .font(.caption)
+                }
+                .buttonStyle(.link)
+                .padding(.leading, 4)
+            }
             if notchEngine.preferences.productivityModuleEnabled,
                notchEngine.productivityEngine.calendarPermission.userMessage != nil {
                 permissionFixButton("Calendar denied — Open Settings") {

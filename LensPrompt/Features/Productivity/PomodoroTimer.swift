@@ -41,6 +41,8 @@ final class PomodoroTimer {
     private(set) var remainingSeconds: Int
     private(set) var completedFocusSessions = 0
 
+    var onPhaseCompleted: (@MainActor (_ finishedPhase: PomodoroPhase, _ durationSeconds: Int) -> Void)?
+
     private var timer: Timer?
 
     var isTimerActive: Bool {
@@ -98,9 +100,12 @@ final class PomodoroTimer {
         if remainingSeconds > seconds {
             remainingSeconds -= seconds
         } else {
+            let finishedPhase = phase
+            let finishedDuration = durationSeconds(for: finishedPhase)
             stopTimer()
             runState = .idle
             advancePhase()
+            onPhaseCompleted?(finishedPhase, finishedDuration)
         }
     }
 

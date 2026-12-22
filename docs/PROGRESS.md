@@ -15,7 +15,7 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 | 3 | Script Manager & Manual Teleprompter | `[x]` Done | 11 unit tests passing (`ManualScrollEngineTests`, `ScriptStorageAndImportTests`) |
 | 4 | Voice Tracking | `[x]` Done | 12 unit tests passing (`TextAlignmentServiceTests`, `VoiceTrackingEngineTests`) |
 | 5 | Optional Module Architecture & Event Coordinator | `[x]` Done | `ModuleArchitectureTests` passing |
-| 6 | Productivity (Expanded) | `[~]` Foundation built | Pomodoro + EventKit countdown done; stopwatch, tasks, streaks, notifications pending |
+| 6 | Productivity (Expanded) | `[x]` Done | 5 unit tests passing (`ProductivityModuleTests`) |
 | 7 | File Shelf (Expanded) | `[~]` Foundation built | Drag in/out + references done; QuickLook, Finder actions, filters, favorites pending |
 | 8 | Music Controls (Expanded) | `[~]` Foundation built | Apple Music & Spotify Apple Events done; artwork, progress, volume pending |
 | 9 | Clipboard Manager & System Monitor | `[ ]` Not started | — |
@@ -68,13 +68,13 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 - [x] Reduced Motion accessibility support (`accessibilityReduceMotion`)
 - [x] Unit tests (`ModuleArchitectureTests`)
 
-### Phase 6 — Productivity (Next Up)
+### Phase 6 — Productivity
 - [x] Pomodoro timer (25/5/15m, Start/Pause/Reset/Skip, zero idle CPU)
 - [x] EventKit read-only next meeting countdown
-- [ ] Stopwatch & custom countdown timer
-- [ ] Quick tasks, daily goals, streak tracking, session history (SwiftData)
-- [ ] Break reminder notifications (`UserNotifications`)
-- [ ] Productivity Dashboard screen
+- [x] Stopwatch & custom countdown timer (`StopwatchAndCountdown.swift`)
+- [x] Quick tasks, daily goals, streak tracking, session history (`SwiftData`: `QuickTask`, `FocusSessionRecord`, `ProductivityStatsCalculator`)
+- [x] Break reminder notifications (`UserNotifications`: `ProductivityNotificationService`)
+- [x] Productivity Dashboard screen (`ProductivityDashboardView`)
 
 ### Phase 7 — File Shelf (Expansion)
 - [x] Drag files onto notch, hold URL references only, drag out, remove, clear

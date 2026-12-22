@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import LensPrompt
 
@@ -102,7 +103,7 @@ struct ProductivityModuleTests {
         #expect(mock.requestCount == 0)
 
         // Switching to Next Event activates calendar countdown.
-        engine.toggleActiveItem()
+        engine.selectItem(.calendar)
         #expect(engine.activeItem == .calendar)
         await engine.refreshCalendarNow(now: now)
         #expect(engine.nextEvent?.title == "Design Review")
@@ -119,5 +120,64 @@ struct ProductivityModuleTests {
         #expect(engine.calendarPermission == .denied)
         #expect(engine.nextEvent == nil)
         #expect(!engine.isCalendarTimerActive)
+    }
+
+    @Test
+    func stopwatchAndCustomCountdownRunAndStopCleanly() {
+        let stopwatch = StopwatchTimer()
+        #expect(!stopwatch.isTimerActive)
+        stopwatch.start()
+        #expect(stopwatch.isTimerActive)
+        stopwatch.tick(seconds: 65)
+        #expect(stopwatch.formattedElapsed == "01:05")
+        stopwatch.pause()
+        #expect(!stopwatch.isTimerActive)
+        stopwatch.reset()
+        #expect(stopwatch.elapsedSeconds == 0)
+
+        let countdown = CustomCountdownTimer(minutes: 5)
+        var didComplete = false
+        countdown.onCompleted = { didComplete = true }
+        countdown.setDuration(minutes: 1)
+        #expect(countdown.formattedRemaining == "01:00")
+        countdown.start()
+        countdown.tick(seconds: 60)
+        #expect(didComplete)
+        #expect(countdown.remainingSeconds == 0)
+        #expect(!countdown.isTimerActive)
+    }
+
+    @Test
+    func calculatesDailyFocusStatsAndStreaksAndPersistsInSwiftData() throws {
+        let container = try ScriptStorageService.makeModelContainer(inMemory: true)
+        let context = container.mainContext
+
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now)!
+        let twoDaysAgo = calendar.date(byAdding: .day, value: -2, to: now)!
+        let fourDaysAgo = calendar.date(byAdding: .day, value: -4, to: now)!
+
+        let s1 = FocusSessionRecord(phase: .focus, durationSeconds: 1500, completedAt: now)
+        let s2 = FocusSessionRecord(phase: .focus, durationSeconds: 1500, completedAt: now.addingTimeInterval(-300))
+        let s3 = FocusSessionRecord(phase: .shortBreak, durationSeconds: 300, completedAt: now)
+        let s4 = FocusSessionRecord(phase: .focus, durationSeconds: 1500, completedAt: yesterday)
+        let s5 = FocusSessionRecord(phase: .focus, durationSeconds: 1500, completedAt: twoDaysAgo)
+        let s6 = FocusSessionRecord(phase: .focus, durationSeconds: 1500, completedAt: fourDaysAgo)
+
+        for session in [s1, s2, s3, s4, s5, s6] {
+            context.insert(session)
+        }
+        let task = QuickTask(title: "Record intro")
+        context.insert(task)
+        try context.save()
+
+        let fetchedSessions = try context.fetch(FetchDescriptor<FocusSessionRecord>())
+        let fetchedTasks = try context.fetch(FetchDescriptor<QuickTask>())
+
+        #expect(fetchedTasks.count == 1)
+        #expect(ProductivityStatsCalculator.completedFocusSessionsToday(from: fetchedSessions, now: now, calendar: calendar) == 2)
+        #expect(ProductivityStatsCalculator.focusMinutesToday(from: fetchedSessions, now: now, calendar: calendar) == 50)
+        #expect(ProductivityStatsCalculator.currentStreakDays(from: fetchedSessions, now: now, calendar: calendar) == 3)
     }
 }
