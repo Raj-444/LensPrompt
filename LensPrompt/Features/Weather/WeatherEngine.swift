@@ -64,9 +64,6 @@ final class WeatherEngine: LensPromptModule {
         isEnabled = enabled
         if enabled {
             updateLocalTime()
-            Task { @MainActor [weak self] in
-                await self?.refreshWeather()
-            }
         }
         syncLifecycle()
     }
@@ -283,6 +280,9 @@ private final class LocationOnceFetcher: NSObject, CLLocationManagerDelegate {
         if let existing = manager.location {
             return (existing, false)
         }
+
+        // Cleanly resume any prior pending continuation so we never leak one.
+        finish(location: nil, denied: false)
 
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
