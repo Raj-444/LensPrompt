@@ -527,11 +527,11 @@ struct SettingsView: View {
         VStack(spacing: 14) {
             Spacer()
 
-            Image(systemName: "text.viewfinder")
-                .font(.system(size: 48, weight: .light))
-                .foregroundStyle(.primary)
-                .padding(16)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            Image("LensPromptLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 84, height: 84)
+                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
                 .accessibilityHidden(true)
 
             Text("LensPrompt")

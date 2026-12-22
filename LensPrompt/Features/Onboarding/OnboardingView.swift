@@ -10,15 +10,11 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 22) {
             VStack(spacing: 10) {
-                Image(systemName: "text.viewfinder")
-                    .font(.system(size: 44, weight: .light))
-                    .foregroundStyle(.white)
-                    .frame(width: 76, height: 76)
-                    .background(Color.accentColor.opacity(0.22), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(Color.white.opacity(0.14), lineWidth: 1)
-                    )
+                Image("LensPromptLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 84, height: 84)
+                    .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
                     .accessibilityHidden(true)
 
                 Text("Welcome to LensPrompt")
