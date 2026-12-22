@@ -150,6 +150,12 @@ final class MusicEngine: LensPromptModule {
         sendPlaybackCommand(.previousTrack)
     }
 
+    func adjustVolume(by delta: Int) {
+        guard case .active(let track) = state, let current = track.soundVolume else { return }
+        let nextVolume = min(max(current + delta, 0), 100)
+        sendPlaybackCommand(.setVolume(nextVolume))
+    }
+
     func openAutomationSettings() {
         if let url = URL(string: "x-apple.systemsettings:com.apple.preference.security?Privacy_Automation") {
             NSWorkspace.shared.open(url)

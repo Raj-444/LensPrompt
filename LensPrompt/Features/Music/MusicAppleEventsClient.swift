@@ -80,10 +80,16 @@ final class AppleEventsMusicClient: MusicPlayerControlling, @unchecked Sendable 
         case .appleMusic:
             """
             tell application id "com.apple.Music"
-                if player state is playing then
-                    return "playing" & tab & (name of current track as text) & tab & (artist of current track as text)
-                else if player state is paused then
-                    return "paused" & tab & (name of current track as text) & tab & (artist of current track as text)
+                set pState to player state
+                if pState is playing or pState is paused then
+                    set stateLabel to "paused"
+                    if pState is playing then set stateLabel to "playing"
+                    set tName to (name of current track as text)
+                    set tArtist to (artist of current track as text)
+                    set tPos to (player position as text)
+                    set tDur to (duration of current track as text)
+                    set tVol to (sound volume as text)
+                    return stateLabel & tab & tName & tab & tArtist & tab & tPos & tab & tDur & tab & tVol & tab & ""
                 else
                     return "stopped"
                 end if
@@ -92,10 +98,20 @@ final class AppleEventsMusicClient: MusicPlayerControlling, @unchecked Sendable 
         case .spotify:
             """
             tell application id "com.spotify.client"
-                if player state is playing then
-                    return "playing" & tab & (name of current track as text) & tab & (artist of current track as text)
-                else if player state is paused then
-                    return "paused" & tab & (name of current track as text) & tab & (artist of current track as text)
+                set pState to player state
+                if pState is playing or pState is paused then
+                    set stateLabel to "paused"
+                    if pState is playing then set stateLabel to "playing"
+                    set tName to (name of current track as text)
+                    set tArtist to (artist of current track as text)
+                    set tPos to (player position as text)
+                    set tDur to (duration of current track as text)
+                    set tVol to (sound volume as text)
+                    set tArt to ""
+                    try
+                        set tArt to (artwork url of current track as text)
+                    end try
+                    return stateLabel & tab & tName & tab & tArtist & tab & tPos & tab & tDur & tab & tVol & tab & tArt
                 else
                     return "stopped"
                 end if
@@ -105,14 +121,19 @@ final class AppleEventsMusicClient: MusicPlayerControlling, @unchecked Sendable 
     }
 
     private static func commandScript(_ command: MusicPlaybackCommand, for player: MusicPlayerApp) -> String {
-        let verb: String = switch command {
-        case .playPause: "playpause"
-        case .nextTrack: "next track"
-        case .previousTrack: "previous track"
+        let statement: String = switch command {
+        case .playPause:
+            "playpause"
+        case .nextTrack:
+            "next track"
+        case .previousTrack:
+            "previous track"
+        case .setVolume(let volume):
+            "set sound volume to \(min(max(volume, 0), 100))"
         }
         return """
         tell application id "\(player.bundleIdentifier)"
-            \(verb)
+            \(statement)
         end tell
         """
     }

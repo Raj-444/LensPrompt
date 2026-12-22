@@ -28,11 +28,38 @@ private final class MockMusicClient: MusicPlayerControlling, @unchecked Sendable
 struct MusicModuleTests {
     @Test
     func parsesAppleEventsOutputAndErrorCodes() {
-        let playing = MusicAppleEventParser.parseOutput("playing\tMidnight City\tM83", player: .appleMusic)
-        #expect(playing == .playing(MusicTrackInfo(player: .appleMusic, title: "Midnight City", artist: "M83", isPlaying: true)))
+        let playing = MusicAppleEventParser.parseOutput(
+            "playing\tMidnight City\tM83\t60\t240\t80\t",
+            player: .appleMusic
+        )
+        #expect(playing == .playing(MusicTrackInfo(
+            player: .appleMusic,
+            title: "Midnight City",
+            artist: "M83",
+            isPlaying: true,
+            positionSeconds: 60,
+            durationSeconds: 240,
+            soundVolume: 80,
+            artworkURL: nil
+        )))
+        if case .playing(let info) = playing {
+            #expect(abs(info.progress - 0.25) < 0.001)
+        }
 
-        let paused = MusicAppleEventParser.parseOutput("paused\tTime\tHans Zimmer", player: .spotify)
-        #expect(paused == .paused(MusicTrackInfo(player: .spotify, title: "Time", artist: "Hans Zimmer", isPlaying: false)))
+        let paused = MusicAppleEventParser.parseOutput(
+            "paused\tTime\tHans Zimmer\t30\t120000\t65\thttps://example.com/art.jpg",
+            player: .spotify
+        )
+        #expect(paused == .paused(MusicTrackInfo(
+            player: .spotify,
+            title: "Time",
+            artist: "Hans Zimmer",
+            isPlaying: false,
+            positionSeconds: 30,
+            durationSeconds: 120,
+            soundVolume: 65,
+            artworkURL: URL(string: "https://example.com/art.jpg")
+        )))
 
         #expect(MusicAppleEventParser.parseOutput("stopped", player: .appleMusic) == .idle)
         #expect(MusicAppleEventParser.classifyError(code: -1743, message: "Not authorized") == .permissionDenied)

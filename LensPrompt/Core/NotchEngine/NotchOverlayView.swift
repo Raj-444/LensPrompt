@@ -831,63 +831,120 @@ struct NotchOverlayView: View {
     private var musicNotchStrip: some View {
         switch musicEngine.state {
         case .active(let track):
-            HStack(spacing: 8) {
-                Image(systemName: "music.note")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
+            VStack(spacing: 4) {
+                HStack(spacing: 8) {
+                    if let artURL = track.artworkURL {
+                        AsyncImage(url: artURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "music.note")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .frame(width: 24, height: 24)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    } else {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 22, height: 22)
+                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .accessibilityHidden(true)
+                    }
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .lineLimit(1)
-                    if !track.artist.isEmpty {
-                        Text(track.artist)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.62))
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 5) {
+                            Text(track.title)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.95))
+                                .lineLimit(1)
+                            Text(track.player.shortBadge)
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.75))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(.white.opacity(0.12), in: Capsule())
+                        }
+                        if !track.artist.isEmpty {
+                            Text(track.artist)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.62))
+                                .lineLimit(1)
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 4) {
+                        if track.soundVolume != nil {
+                            Button {
+                                musicEngine.adjustVolume(by: -10)
+                            } label: {
+                                Image(systemName: "speaker.wave.1.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .frame(width: 20, height: 20)
+                                    .background(.white.opacity(0.08), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Volume down")
+
+                            Button {
+                                musicEngine.adjustVolume(by: 10)
+                            } label: {
+                                Image(systemName: "speaker.wave.3.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .frame(width: 20, height: 20)
+                                    .background(.white.opacity(0.08), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Volume up")
+                        }
+
+                        Button {
+                            musicEngine.previousTrack()
+                        } label: {
+                            Image(systemName: "backward.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 22, height: 22)
+                                .background(.white.opacity(0.1), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Previous track")
+
+                        Button {
+                            musicEngine.playPause()
+                        } label: {
+                            Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 24, height: 24)
+                                .background(.white.opacity(0.18), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(track.isPlaying ? "Pause \(track.player.displayName)" : "Play \(track.player.displayName)")
+
+                        Button {
+                            musicEngine.nextTrack()
+                        } label: {
+                            Image(systemName: "forward.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 22, height: 22)
+                                .background(.white.opacity(0.1), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Next track")
                     }
                 }
 
-                Spacer(minLength: 6)
-
-                HStack(spacing: 4) {
-                    Button {
-                        musicEngine.previousTrack()
-                    } label: {
-                        Image(systemName: "backward.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .frame(width: 22, height: 22)
-                            .background(.white.opacity(0.1), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Previous track")
-
-                    Button {
-                        musicEngine.playPause()
-                    } label: {
-                        Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(.white.opacity(0.18), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(track.isPlaying ? "Pause \(track.player.displayName)" : "Play \(track.player.displayName)")
-
-                    Button {
-                        musicEngine.nextTrack()
-                    } label: {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .frame(width: 22, height: 22)
-                            .background(.white.opacity(0.1), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Next track")
+                if track.durationSeconds > 0 {
+                    ProgressView(value: track.progress)
+                        .progressViewStyle(.linear)
+                        .tint(.white.opacity(0.7))
+                        .scaleEffect(y: 0.55)
                 }
             }
             .padding(.horizontal, 10)
