@@ -390,7 +390,7 @@ struct SettingsView: View {
             Text("LensPrompt")
                 .font(.title.bold())
 
-            Text("Version 1.0")
+            Text("Version \(appVersionString)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -404,6 +404,12 @@ struct SettingsView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var appVersionString: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "\(short) (\(build))"
     }
 
     private func resetAllReadingPositions() {

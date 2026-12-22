@@ -5,6 +5,8 @@ LensPrompt.xcodeproj/
 xcuserdata/
 DerivedData/
 .build/
+build/
+dist/
 *.xcuserstate
 
 # macOS

@@ -13,6 +13,12 @@ settings:
     ARCHS: arm64
     ONLY_ACTIVE_ARCH: YES
     ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
 
 targets:
   LensPrompt:
@@ -27,7 +33,10 @@ targets:
       path: LensPrompt/App/Info.plist
       properties:
         CFBundleDisplayName: LensPrompt
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: "Copyright © 2026 LensPrompt. All rights reserved."
         NSMicrophoneUsageDescription: "LensPrompt uses your microphone to listen to your speech and scroll your script automatically."
         NSSpeechRecognitionUsageDescription: "LensPrompt uses on-device speech recognition to match your spoken words with your script."
     entitlements:
@@ -68,3 +77,5 @@ schemes:
       config: Debug
       targets:
         - LensPromptTests
+    archive:
+      config: Release
