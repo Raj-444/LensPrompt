@@ -190,24 +190,32 @@ struct NotchOverlayView: View {
         guard !matching.isEmpty else { return false }
 
         for provider in matching {
-            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                let resolvedURL: URL? = if let data = item as? Data {
-                    URL(dataRepresentation: data, relativeTo: nil)
-                } else if let url = item as? URL {
-                    url
-                } else if let nsURL = item as? NSURL {
-                    nsURL as URL
-                } else {
-                    nil
-                }
-
-                guard let resolvedURL else { return }
+            Self.loadFileURL(from: provider) { url in
+                guard let url else { return }
                 Task { @MainActor in
-                    fileShelfEngine.addFiles([resolvedURL])
+                    fileShelfEngine.addFiles([url])
                 }
             }
         }
         return true
+    }
+
+    nonisolated private static func loadFileURL(
+        from provider: NSItemProvider,
+        completion: @escaping @Sendable (URL?) -> Void
+    ) {
+        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+            let resolvedURL: URL? = if let data = item as? Data {
+                URL(dataRepresentation: data, relativeTo: nil)
+            } else if let url = item as? URL {
+                url
+            } else if let nsURL = item as? NSURL {
+                nsURL as URL
+            } else {
+                nil
+            }
+            completion(resolvedURL)
+        }
     }
 
     private var isPrompterActivelyReading: Bool {
