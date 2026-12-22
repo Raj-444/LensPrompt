@@ -1,0 +1,305 @@
+import SwiftData
+import SwiftUI
+
+enum DashboardFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case favorites = "Favorites"
+    case recent = "Recent"
+
+    var id: String { rawValue }
+}
+
+struct DashboardView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Script.updatedAt, order: .reverse) private var scripts: [Script]
+
+    let notchEngine: NotchEngine
+
+    @State private var selectedScriptID: UUID?
+    @State private var filter: DashboardFilter = .all
+    @State private var searchText = ""
+    @State private var isImporterPresented = false
+    @State private var importErrorMessage: String?
+    @State private var renamingScript: Script?
+    @State private var renameDraft = ""
+
+    private var filteredScripts: [Script] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        let base: [Script] = switch filter {
+        case .all:
+            scripts
+        case .favorites:
+            scripts.filter(\.isFavorite)
+        case .recent:
+            scripts
+                .filter { $0.lastOpenedAt != nil }
+                .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
+        }
+
+        guard !query.isEmpty else { return base }
+        return base.filter { script in
+            script.title.lowercased().contains(query) ||
+            script.body.lowercased().contains(query)
+        }
+    }
+
+    private var selectedScript: Script? {
+        guard let selectedScriptID else { return nil }
+        return scripts.first { $0.id == selectedScriptID }
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            sidebarContent
+                .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
+        } detail: {
+            if let script = selectedScript {
+                ScriptEditorView(
+                    script: script,
+                    notchEngine: notchEngine,
+                    onRename: { beginRename(script) },
+                    onDelete: { deleteScript(script) }
+                )
+                .id(script.id)
+            } else {
+                emptyDetailView
+            }
+        }
+        .searchable(text: $searchText, placement: .sidebar, prompt: "Search scripts")
+        .fileImporter(
+            isPresented: $isImporterPresented,
+            allowedContentTypes: ScriptImportService.supportedContentTypes,
+            allowsMultipleSelection: true
+        ) { result in
+            handleImportResult(result)
+        }
+        .alert("Rename Script", isPresented: Binding(
+            get: { renamingScript != nil },
+            set: { if !$0 { renamingScript = nil } }
+        )) {
+            TextField("Script title", text: $renameDraft)
+            Button("Cancel", role: .cancel) {
+                renamingScript = nil
+            }
+            Button("Rename") {
+                if let script = renamingScript {
+                    ScriptStorageService.renameScript(script, to: renameDraft, in: modelContext)
+                    notchEngine.syncActiveScriptBody(for: script)
+                }
+                renamingScript = nil
+            }
+        }
+        .alert("Import Failed", isPresented: Binding(
+            get: { importErrorMessage != nil },
+            set: { if !$0 { importErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {
+                importErrorMessage = nil
+            }
+        } message: {
+            Text(importErrorMessage ?? "")
+        }
+        .onAppear {
+            if selectedScriptID == nil {
+                selectedScriptID = scripts.first?.id
+            }
+        }
+    }
+
+    private var sidebarContent: some View {
+        VStack(spacing: 0) {
+            Picker("Filter", selection: $filter) {
+                ForEach(DashboardFilter.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            if filteredScripts.isEmpty {
+                ContentUnavailableView {
+                    Label(
+                        searchText.isEmpty ? "No Scripts" : "No Matches",
+                        systemImage: searchText.isEmpty ? "doc.text" : "magnifyingglass"
+                    )
+                } description: {
+                    Text(
+                        searchText.isEmpty
+                        ? "Create a new script or import a TXT or Markdown file."
+                        : "Try a different search term."
+                    )
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                List(selection: $selectedScriptID) {
+                    ForEach(filteredScripts) { script in
+                        ScriptSidebarRow(
+                            script: script,
+                            isActiveInPrompter: notchEngine.activeScriptID == script.id && notchEngine.isVisible,
+                            onToggleFavorite: {
+                                ScriptStorageService.toggleFavorite(script, in: modelContext)
+                            }
+                        )
+                        .tag(script.id)
+                        .contextMenu {
+                            Button("Start Prompter", systemImage: "play.fill") {
+                                selectedScriptID = script.id
+                                notchEngine.startPrompter(for: script, in: modelContext)
+                            }
+
+                            Divider()
+
+                            Button("Rename…", systemImage: "pencil") {
+                                beginRename(script)
+                            }
+
+                            Button(
+                                script.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                                systemImage: script.isFavorite ? "star.slash" : "star"
+                            ) {
+                                ScriptStorageService.toggleFavorite(script, in: modelContext)
+                            }
+
+                            Divider()
+
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                deleteScript(script)
+                            }
+                        }
+                    }
+                }
+                .listStyle(.sidebar)
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                Button {
+                    createNewScript()
+                } label: {
+                    Label("New Script", systemImage: "plus")
+                }
+                .keyboardShortcut("n", modifiers: .command)
+                .help("Create a new script (⌘N)")
+
+                Button {
+                    isImporterPresented = true
+                } label: {
+                    Label("Import", systemImage: "square.and.arrow.down")
+                }
+                .help("Import TXT or Markdown files")
+            }
+        }
+    }
+
+    private var emptyDetailView: some View {
+        ContentUnavailableView {
+            Label("Select or Create a Script", systemImage: "text.viewfinder")
+        } description: {
+            Text("Write a new script or import a TXT or Markdown file to start prompting.")
+        } actions: {
+            HStack(spacing: 12) {
+                Button("New Script") {
+                    createNewScript()
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button("Import TXT / Markdown") {
+                    isImporterPresented = true
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    private func createNewScript() {
+        let script = ScriptStorageService.createScript(in: modelContext)
+        filter = .all
+        searchText = ""
+        selectedScriptID = script.id
+    }
+
+    private func beginRename(_ script: Script) {
+        renamingScript = script
+        renameDraft = script.title
+    }
+
+    private func deleteScript(_ script: Script) {
+        let deletedID = script.id
+        notchEngine.clearActiveScriptIfDeleted(id: deletedID)
+        ScriptStorageService.deleteScript(script, in: modelContext)
+        if selectedScriptID == deletedID {
+            selectedScriptID = scripts.first { $0.id != deletedID }?.id
+        }
+    }
+
+    private func handleImportResult(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            var lastImportedID: UUID?
+            for url in urls {
+                do {
+                    let imported = try ScriptImportService.importFile(at: url)
+                    let script = ScriptStorageService.createScript(
+                        title: imported.title,
+                        body: imported.body,
+                        in: modelContext
+                    )
+                    lastImportedID = script.id
+                } catch {
+                    importErrorMessage = error.localizedDescription
+                }
+            }
+            if let lastImportedID {
+                filter = .all
+                searchText = ""
+                selectedScriptID = lastImportedID
+            }
+        case .failure(let error):
+            importErrorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct ScriptSidebarRow: View {
+    let script: Script
+    let isActiveInPrompter: Bool
+    let onToggleFavorite: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(script.title.isEmpty ? "Untitled Script" : script.title)
+                        .font(.headline)
+                        .lineLimit(1)
+
+                    if isActiveInPrompter {
+                        Circle()
+                            .fill(.green)
+                            .frame(width: 6, height: 6)
+                            .help("Currently open in prompter")
+                    }
+                }
+
+                Text("\(script.wordCount) words · \(script.formattedReadingTime)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button(action: onToggleFavorite) {
+                Image(systemName: script.isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 12))
+                    .foregroundStyle(script.isFavorite ? .yellow : .secondary.opacity(0.6))
+            }
+            .buttonStyle(.plain)
+            .help(script.isFavorite ? "Unfavorite" : "Favorite")
+        }
+        .padding(.vertical, 4)
+    }
+}

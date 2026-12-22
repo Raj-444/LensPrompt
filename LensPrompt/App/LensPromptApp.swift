@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 @main
@@ -5,13 +6,31 @@ struct LensPromptApp: App {
     @Environment(\.openWindow) private var openWindow
     @State private var notchEngine = NotchEngine()
 
+    private let modelContainer: ModelContainer
+
+    init() {
+        do {
+            self.modelContainer = try ScriptStorageService.makeModelContainer()
+        } catch {
+            fatalError("Failed to initialize SwiftData ModelContainer: \(error)")
+        }
+    }
+
     var body: some Scene {
         WindowGroup("LensPrompt", id: "main") {
-            MainWindowView(notchEngine: notchEngine)
+            DashboardView(notchEngine: notchEngine)
+                .preferredColorScheme(.dark)
         }
-        .defaultSize(width: 800, height: 520)
+        .modelContainer(modelContainer)
+        .defaultSize(width: 960, height: 620)
 
         MenuBarExtra("LensPrompt", systemImage: "text.viewfinder") {
+            if let title = notchEngine.activeScriptTitle {
+                Text(title)
+                    .font(.caption)
+                Divider()
+            }
+
             Button(notchEngine.isVisible ? "Hide Prompter  (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))" : "Show Prompter  (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))") {
                 notchEngine.toggleVisibility()
             }
@@ -72,19 +91,5 @@ struct LensPromptApp: App {
             }
             .keyboardShortcut("q")
         }
-    }
-}
-
-private struct MainWindowView: View {
-    let notchEngine: NotchEngine
-
-    var body: some View {
-        Color.clear
-            .frame(minWidth: 480, minHeight: 320)
-            .onAppear {
-                if !notchEngine.isVisible {
-                    notchEngine.show()
-                }
-            }
     }
 }

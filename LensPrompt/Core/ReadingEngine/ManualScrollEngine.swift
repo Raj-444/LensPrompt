@@ -26,6 +26,10 @@ final class ManualScrollEngine {
     private var scrollTimer: Timer?
     private var lastTickTimestamp: CFTimeInterval?
     private var countdownTask: Task<Void, Never>?
+    private var pendingRestoredOffset: CGFloat?
+
+    /// Invoked whenever the user pauses, restarts, or scrubs so callers can persist the reading position.
+    var onReadingPositionChanged: ((CGFloat) -> Void)?
 
     var effectiveSpeed: Double {
         speedPreset.defaultPointsPerSecond ?? customSpeed
@@ -62,6 +66,7 @@ final class ManualScrollEngine {
         cancelCountdown()
         stopScrollTimer()
         playbackState = .paused
+        onReadingPositionChanged?(scrollOffset)
     }
 
     func togglePlayPause() {
@@ -76,8 +81,21 @@ final class ManualScrollEngine {
     func restart() {
         cancelCountdown()
         stopScrollTimer()
+        pendingRestoredOffset = nil
         scrollOffset = 0
         playbackState = .paused
+        onReadingPositionChanged?(0)
+    }
+
+    /// Resets playback and queues a saved scroll offset to be restored once the new script's geometry is measured.
+    func prepareForScript(restoringOffset offset: CGFloat) {
+        cancelCountdown()
+        stopScrollTimer()
+        playbackState = .paused
+        maxScrollOffset = 0
+        let target = max(0, offset)
+        pendingRestoredOffset = target
+        scrollOffset = target
     }
 
     func selectSpeedPreset(_ preset: ScrollSpeedPreset) {
@@ -115,9 +133,17 @@ final class ManualScrollEngine {
 
     func updateContentMetrics(contentHeight: CGFloat, viewportHeight: CGFloat) {
         let newMax = max(0, contentHeight - viewportHeight)
-        guard abs(newMax - maxScrollOffset) > 0.5 else { return }
+        let hadPendingRestore = pendingRestoredOffset != nil
+
+        guard hadPendingRestore || abs(newMax - maxScrollOffset) > 0.5 else { return }
         maxScrollOffset = newMax
-        scrollOffset = clampOffset(scrollOffset)
+
+        if let pending = pendingRestoredOffset {
+            scrollOffset = clampOffset(pending)
+            pendingRestoredOffset = nil
+        } else {
+            scrollOffset = clampOffset(scrollOffset)
+        }
 
         if playbackState == .playing && maxScrollOffset > 0 && scrollOffset >= maxScrollOffset {
             pause()
@@ -126,8 +152,12 @@ final class ManualScrollEngine {
 
     /// Applies vertical trackpad or mouse-wheel scroll deltas (positive delta scrolls up, negative scrolls down).
     func applyTrackpadScroll(deltaY: CGFloat, isPrecise: Bool) {
+        pendingRestoredOffset = nil
         let scaledDelta = isPrecise ? deltaY : deltaY * 10
-        scrollOffset = clampOffset(scrollOffset - scaledDelta)
+        let updated = clampOffset(scrollOffset - scaledDelta)
+        guard abs(updated - scrollOffset) > 0.01 else { return }
+        scrollOffset = updated
+        onReadingPositionChanged?(scrollOffset)
     }
 
     /// Advances scroll position by an explicit time interval (used by the timer and unit tests).

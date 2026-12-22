@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SwiftData
 import SwiftUI
 
 /// Manages the floating notch teleprompter panel lifecycle, display detection,
@@ -14,15 +15,62 @@ final class NotchEngine {
     private(set) var panelSize: NotchPanelSize = .compact
     private(set) var currentGeometry: DisplayNotchGeometry?
     private(set) var currentLayout: NotchPanelLayout?
+    private(set) var activeScriptID: UUID?
+    private(set) var activeScriptTitle: String?
+    private(set) var activeScriptText: String = NotchOverlayView.defaultSampleScript
 
     private var panel: NotchPanel?
     private var hostingView: NSHostingView<NotchOverlayView>?
     private var screenParametersObserver: NSObjectProtocol?
+    private var willTerminateObserver: NSObjectProtocol?
     private var hotkeyManager: GlobalHotkeyManager?
+    private var onPersistReadingPosition: ((Double) -> Void)?
 
     init() {
-        startObservingDisplayChanges()
+        scrollEngine.onReadingPositionChanged = { [weak self] offset in
+            self?.onPersistReadingPosition?(Double(offset))
+        }
+        startObservingSystemEvents()
         setupGlobalHotkeys()
+    }
+
+    func startPrompter(for script: Script, in context: ModelContext) {
+        persistCurrentReadingPosition()
+        ScriptStorageService.markOpened(script, in: context)
+
+        let trimmed = script.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        activeScriptID = script.id
+        activeScriptTitle = script.title
+        activeScriptText = trimmed.isEmpty ? NotchOverlayView.defaultSampleScript : script.body
+        onPersistReadingPosition = { [weak script] offset in
+            guard let script else { return }
+            ScriptStorageService.saveReadingPosition(offset, for: script, in: context)
+        }
+
+        scrollEngine.prepareForScript(restoringOffset: CGFloat(script.savedScrollOffset))
+        show()
+    }
+
+    func syncActiveScriptBody(for script: Script) {
+        guard activeScriptID == script.id else { return }
+        let trimmed = script.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        activeScriptTitle = script.title
+        activeScriptText = trimmed.isEmpty ? NotchOverlayView.defaultSampleScript : script.body
+        if let layout = currentLayout {
+            hostingView?.rootView = makeOverlayView(layout: layout)
+        }
+    }
+
+    func clearActiveScriptIfDeleted(id: UUID) {
+        guard activeScriptID == id else { return }
+        onPersistReadingPosition = nil
+        activeScriptID = nil
+        activeScriptTitle = nil
+        activeScriptText = NotchOverlayView.defaultSampleScript
+        scrollEngine.prepareForScript(restoringOffset: 0)
+        if let layout = currentLayout {
+            hostingView?.rootView = makeOverlayView(layout: layout)
+        }
     }
 
     func show() {
@@ -57,6 +105,7 @@ final class NotchEngine {
     }
 
     func hide() {
+        persistCurrentReadingPosition()
         scrollEngine.pause()
         scrollEngine.setHovering(false)
         panel?.orderOut(nil)
@@ -93,6 +142,10 @@ final class NotchEngine {
         updatePanel(layout: layout, animated: animated)
     }
 
+    private func persistCurrentReadingPosition() {
+        onPersistReadingPosition?(Double(scrollEngine.scrollOffset))
+    }
+
     private func targetScreen() -> NSScreen? {
         // NSScreen.screens.first is the primary display (the one with the menu bar at origin 0,0).
         NSScreen.screens.first ?? NSScreen.main
@@ -107,6 +160,8 @@ final class NotchEngine {
         NotchOverlayView(
             layout: layout,
             size: panelSize,
+            scriptID: activeScriptID,
+            scriptText: activeScriptText,
             scrollEngine: scrollEngine,
             onToggleSize: { [weak self] in
                 self?.toggleSize(animated: true)
@@ -136,7 +191,7 @@ final class NotchEngine {
         }
     }
 
-    private func startObservingDisplayChanges() {
+    private func startObservingSystemEvents() {
         screenParametersObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
@@ -144,6 +199,16 @@ final class NotchEngine {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.reposition(animated: false)
+            }
+        }
+
+        willTerminateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.persistCurrentReadingPosition()
             }
         }
     }

@@ -3,10 +3,12 @@ import SwiftUI
 struct NotchOverlayView: View {
     let layout: NotchPanelLayout
     let size: NotchPanelSize
+    let scriptID: UUID?
+    let scriptText: String
     let scrollEngine: ManualScrollEngine
     let onToggleSize: () -> Void
 
-    private static let sampleScript = """
+    static let defaultSampleScript = """
     Welcome to LensPrompt. Keep your eyes right near the camera while you speak naturally and clearly.
 
     Because this teleprompter sits directly below your MacBook camera, your audience feels like you are making natural eye contact throughout your presentation.
@@ -68,7 +70,8 @@ struct NotchOverlayView: View {
         GeometryReader { viewportProxy in
             let viewportHeight = viewportProxy.size.height
 
-            Text(Self.sampleScript)
+            Text(scriptText)
+                .id(scriptID)
                 .font(.system(size: size == .compact ? 16 : 19, weight: .medium))
                 .foregroundStyle(.white.opacity(0.94))
                 .lineSpacing(6)
