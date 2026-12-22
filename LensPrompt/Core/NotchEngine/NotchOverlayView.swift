@@ -13,6 +13,7 @@ struct NotchOverlayView: View {
     let handGestureEngine: HandGestureEngine
     let musicEngine: MusicEngine
     let productivityEngine: ProductivityEngine
+    let fileShelfEngine: FileShelfEngine
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
@@ -21,6 +22,7 @@ struct NotchOverlayView: View {
     @State private var voiceViewportHeight: CGFloat = 100
     @State private var wordYPositions: [Int: CGFloat] = [:]
     @State private var isPointerOverPanel = false
+    @State private var isFileDropTargeted = false
 
     static let defaultSampleScript = """
     Welcome to LensPrompt. Keep your eyes right near the camera while you speak naturally and clearly.
@@ -111,6 +113,12 @@ struct NotchOverlayView: View {
                         .padding(.top, 4)
                 }
 
+                if preferences.fileShelfEnabled && !isPrompterActivelyReading {
+                    fileShelfStrip
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                }
+
                 controlBar
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
@@ -131,9 +139,19 @@ struct NotchOverlayView: View {
         }
         .clipShape(shape)
         .overlay {
-            if !layout.isAttachedToNotch {
+            if isFileDropTargeted && preferences.fileShelfEnabled && !isPrompterActivelyReading {
+                shape.stroke(Color.accentColor.opacity(0.9), lineWidth: 2)
+            } else if !layout.isAttachedToNotch {
                 shape.stroke(.white.opacity(0.14), lineWidth: 1)
             }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard preferences.fileShelfEnabled && !isPrompterActivelyReading else {
+                return false
+            }
+            return fileShelfEngine.addFiles(urls) > 0
+        } isTargeted: { targeted in
+            isFileDropTargeted = targeted
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("LensPrompt Teleprompter Overlay")
@@ -983,6 +1001,90 @@ struct NotchOverlayView: View {
                 .foregroundStyle(.white.opacity(0.6))
             Spacer()
         }
+    }
+
+    // MARK: - Optional File Shelf Strip (Holds References Only)
+
+    private var fileShelfStrip: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "tray.and.arrow.down.fill")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isFileDropTargeted ? Color.accentColor : Color.white.opacity(0.65))
+                .accessibilityHidden(true)
+
+            if fileShelfEngine.isEmpty {
+                Text(isFileDropTargeted ? "Release to add to shelf" : "Drop files here to hold references")
+                    .font(.system(size: 10))
+                    .foregroundStyle(isFileDropTargeted ? Color.white : Color.white.opacity(0.55))
+                    .lineLimit(1)
+                Spacer()
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(fileShelfEngine.items) { item in
+                            fileShelfChip(item)
+                        }
+                    }
+                }
+
+                Button {
+                    fileShelfEngine.clear()
+                } label: {
+                    Text("Clear")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(.white.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Clear shelf references (original files are untouched)")
+                .accessibilityLabel("Clear file shelf")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(
+            isFileDropTargeted ? Color.accentColor.opacity(0.18) : Color.white.opacity(0.07),
+            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("File shelf")
+    }
+
+    private func fileShelfChip(_ item: FileShelfItem) -> some View {
+        HStack(spacing: 4) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                .resizable()
+                .frame(width: 13, height: 13)
+                .accessibilityHidden(true)
+
+            Text(item.fileName)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(1)
+                .frame(maxWidth: 110, alignment: .leading)
+
+            Button {
+                fileShelfEngine.removeItem(id: item.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+            .buttonStyle(.plain)
+            .help("Remove from shelf")
+            .accessibilityLabel("Remove \(item.fileName) from shelf")
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(.white.opacity(0.12), in: Capsule())
+        .onDrag {
+            NSItemProvider(object: item.url as NSURL)
+        }
+        .help("Drag \(item.fileName) out to any app")
+        .accessibilityLabel(item.fileName)
+        .accessibilityHint("Drag out to share or drop into another app")
     }
 }
 

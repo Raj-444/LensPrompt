@@ -401,6 +401,31 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("File Shelf") {
+                Toggle("Enable File Shelf", isOn: Binding(
+                    get: { preferences.fileShelfEnabled },
+                    set: { notchEngine.setFileShelfEnabled($0) }
+                ))
+                .accessibilityHint("Drag files onto the notch to hold references and drag them out again")
+
+                if preferences.fileShelfEnabled {
+                    LabeledContent("Held files") {
+                        Text("\(notchEngine.fileShelfEngine.items.count)")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !notchEngine.fileShelfEngine.isEmpty {
+                        Button("Clear Shelf") {
+                            notchEngine.fileShelfEngine.clear()
+                        }
+                    }
+                }
+
+                Text("Off by default. Holds lightweight URL references to dropped files only — never moves, copies, or deletes your original files.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }

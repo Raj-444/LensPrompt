@@ -179,6 +179,7 @@ final class UserPreferences {
         static let handGesturesEnabled = "lensprompt.handGesturesEnabled"
         static let musicModuleEnabled = "lensprompt.musicModuleEnabled"
         static let productivityModuleEnabled = "lensprompt.productivityModuleEnabled"
+        static let fileShelfEnabled = "lensprompt.fileShelfEnabled"
     }
 
     private let defaults: UserDefaults
@@ -286,6 +287,11 @@ final class UserPreferences {
         didSet { defaults.set(productivityModuleEnabled, forKey: Keys.productivityModuleEnabled) }
     }
 
+    /// Optional File Shelf module: holds temporary references to dropped files (off by default).
+    var fileShelfEnabled: Bool {
+        didSet { defaults.set(fileShelfEnabled, forKey: Keys.fileShelfEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -330,6 +336,7 @@ final class UserPreferences {
         self.handGesturesEnabled = defaults.bool(forKey: Keys.handGesturesEnabled)
         self.musicModuleEnabled = defaults.bool(forKey: Keys.musicModuleEnabled)
         self.productivityModuleEnabled = defaults.bool(forKey: Keys.productivityModuleEnabled)
+        self.fileShelfEnabled = defaults.bool(forKey: Keys.fileShelfEnabled)
     }
 
     func resetAppearanceToDefaults() {

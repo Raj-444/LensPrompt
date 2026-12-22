@@ -15,6 +15,7 @@ final class NotchEngine {
     let handGestureEngine = HandGestureEngine()
     let musicEngine = MusicEngine()
     let productivityEngine = ProductivityEngine()
+    let fileShelfEngine = FileShelfEngine()
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
@@ -79,6 +80,14 @@ final class NotchEngine {
     func setProductivityModuleEnabled(_ enabled: Bool) {
         preferences.productivityModuleEnabled = enabled
         productivityEngine.setEnabled(enabled)
+    }
+
+    func setFileShelfEnabled(_ enabled: Bool) {
+        preferences.fileShelfEnabled = enabled
+        if !enabled {
+            fileShelfEngine.clear()
+        }
+        refreshOverlayContent()
     }
 
     func setPrompterMode(_ mode: PrompterMode) {
@@ -261,6 +270,7 @@ final class NotchEngine {
             handGestureEngine: handGestureEngine,
             musicEngine: musicEngine,
             productivityEngine: productivityEngine,
+            fileShelfEngine: fileShelfEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
             },

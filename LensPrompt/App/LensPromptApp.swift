@@ -74,6 +74,10 @@ struct LensPromptApp: App {
                 notchEngine.setProductivityModuleEnabled(!preferences.productivityModuleEnabled)
             }
 
+            Button(preferences.fileShelfEnabled ? "✓ File Shelf" : "File Shelf") {
+                notchEngine.setFileShelfEnabled(!preferences.fileShelfEnabled)
+            }
+
             Menu("Mode: \(notchEngine.prompterMode.label)") {
                 ForEach(PrompterMode.allCases, id: \.self) { mode in
                     Button {
