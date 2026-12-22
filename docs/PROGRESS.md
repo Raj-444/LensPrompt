@@ -21,7 +21,7 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 | 9 | Clipboard Manager & System Monitor | `[x]` Done | 2 unit tests passing (`ClipboardAndSystemMonitorTests`) |
 | 10 | Calendar & Reminders + Weather | `[x]` Done | EventKit Reminders + WeatherKit/Local Time with offline fallback (`WeatherAndRemindersTests`) |
 | 11 | Hand Gestures (Expanded) | `[x]` Done | Two Fingers, Pinch, Closed Fist, custom mapping, hold & cooldown settings (`HandGestureClassifierTests`) |
-| 12 | Advanced AI (Optional / Future) | `[ ]` Not started | — |
+| 12 | Advanced AI (Optional / Local-First) | `[x]` Done | On-device `LocalScriptAssistantService` (`NaturalLanguage`) + Script Coach (`LocalScriptAssistantTests`) |
 | 13 | Integration, Testing & Release | `[~]` Pipeline ready | Release DMG script (`scripts/build_dmg.sh`) working; final pass after Phases 6–11 |
 
 ---
@@ -100,8 +100,9 @@ Tracks every phase and requirement from [docs/Prompts.md](Prompts.md) and [docs/
 - [x] Two Fingers (next section), Pinch (configurable), Closed Fist (hide overlay)
 - [x] Custom gesture mapping + hold duration & cooldown sliders in Settings → Modules
 
-### Phase 12 — Advanced AI (Future / Optional)
-- [ ] Extensible local-first AI service protocol (Script Assistant, Speech Analytics, Filler Word Detection)
+### Phase 12 — Advanced AI (Local-First / Optional)
+- [x] Extensible `ScriptAssistantProviding` protocol + 100% on-device `LocalScriptAssistantService` (readability, long-sentence warnings, filler word detection, WPM speech pacing analytics, key points)
+- [x] Optional **Script Coach** popover in `ScriptEditorView` (zero cloud APIs required)
 
 ### Phase 13 — Final Integration, Testing & Release
 - [x] Release build config, versioning (`1.0.0`), DMG packaging script (`scripts/build_dmg.sh`)

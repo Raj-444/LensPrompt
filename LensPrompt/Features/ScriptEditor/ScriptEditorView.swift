@@ -11,6 +11,8 @@ struct ScriptEditorView: View {
 
     @State private var isSaving = false
     @State private var autosaveTask: Task<Void, Never>?
+    @State private var isCoachPopoverPresented = false
+    private let assistant = LocalScriptAssistantService()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -70,6 +72,16 @@ struct ScriptEditorView: View {
                 .help("Delete script")
 
                 Button {
+                    isCoachPopoverPresented.toggle()
+                } label: {
+                    Label("Script Coach", systemImage: "sparkles")
+                }
+                .help("Analyze readability, sentence length, and filler words on-device")
+                .popover(isPresented: $isCoachPopoverPresented, arrowEdge: .bottom) {
+                    scriptCoachPopover
+                }
+
+                Button {
                     flushAutosave()
                     notchEngine.startPrompter(for: script, in: modelContext)
                 } label: {
@@ -110,6 +122,54 @@ struct ScriptEditorView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
+    }
+
+    private var scriptCoachPopover: some View {
+        let report = assistant.analyzeScript(script.body)
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("On-Device Script Coach", systemImage: "sparkles")
+                .font(.headline)
+
+            Text(report.feedbackSummary)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            Divider()
+
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                GridRow {
+                    Text("Sentences").foregroundStyle(.secondary)
+                    Text("\(report.sentenceCount)").monospacedDigit()
+                }
+                GridRow {
+                    Text("Avg words / sentence").foregroundStyle(.secondary)
+                    Text(String(format: "%.1f", report.averageWordsPerSentence)).monospacedDigit()
+                }
+                GridRow {
+                    Text("Long sentences (>24w)").foregroundStyle(.secondary)
+                    Text("\(report.longSentenceCount)").monospacedDigit()
+                }
+                GridRow {
+                    Text("Filler words").foregroundStyle(.secondary)
+                    Text("\(report.totalFillerWords)").monospacedDigit()
+                }
+            }
+            .font(.caption)
+
+            if !report.keyPoints.isEmpty {
+                Divider()
+                Text("Opening Key Points")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(Array(report.keyPoints.enumerated()), id: \.offset) { _, point in
+                    Text("• \(point)")
+                        .font(.caption2)
+                        .lineLimit(2)
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 320)
     }
 
     private func scheduleAutosave() {
