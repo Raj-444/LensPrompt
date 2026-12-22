@@ -572,11 +572,13 @@ struct NotchOverlayView: View {
         } label: {
             Image(systemName: "mic.fill")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(.white.opacity(0.1), in: Circle())
+                .background(.white.opacity(0.14), in: Circle())
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .tint(.white)
         .fixedSize()
         .help("Microphone: \(voiceTrackingEngine.selectedMicrophoneName)")
         .accessibilityLabel("Select microphone")

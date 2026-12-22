@@ -28,6 +28,7 @@ enum SpeechModelStatus: Equatable, Sendable {
 enum SpeechEngineError: LocalizedError {
     case unsupportedLocale
     case missingAudioFormat
+    case invalidInputFormat
     case converterCreationFailed
     case audioDeviceSelectionFailed(OSStatus)
 
@@ -37,6 +38,8 @@ enum SpeechEngineError: LocalizedError {
             "On-device English speech transcription is not supported on this Mac."
         case .missingAudioFormat:
             "Could not determine a compatible audio format for SpeechAnalyzer."
+        case .invalidInputFormat:
+            "The selected microphone has an invalid audio input format."
         case .converterCreationFailed:
             "Could not initialize audio format converter."
         case .audioDeviceSelectionFailed(let status):
@@ -49,7 +52,7 @@ enum SpeechEngineError: LocalizedError {
 /// macOS 26 SpeechAnalyzer / SpeechTranscriber with low-latency partial (volatile) results.
 @MainActor
 final class SpeechEngine {
-    private var audioEngine: AVAudioEngine?
+    private var captureSession: AudioCaptureSession?
     private var analyzer: SpeechAnalyzer?
     private var inputContinuation: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Never>?
@@ -102,7 +105,19 @@ final class SpeechEngine {
             return
         }
 
-        guard let targetFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+        let session = AudioCaptureSession()
+        let naturalFormat: AVAudioFormat
+        do {
+            naturalFormat = try session.prepareInputFormat(deviceID: deviceID)
+        } catch {
+            onError(error.localizedDescription)
+            return
+        }
+
+        guard let targetFormat = await SpeechAnalyzer.bestAvailableAudioFormat(
+            compatibleWith: [transcriber],
+            considering: naturalFormat
+        ) else {
             onError(SpeechEngineError.missingAudioFormat.localizedDescription)
             return
         }
@@ -110,18 +125,11 @@ final class SpeechEngine {
         let (inputStream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let analyzer = SpeechAnalyzer(modules: [transcriber])
 
+        self.captureSession = session
         self.analyzer = analyzer
         self.inputContinuation = continuation
         self.finalizedTranscript = ""
         self.volatileTranscript = ""
-
-        do {
-            try await analyzer.start(inputSequence: inputStream)
-        } catch {
-            await stop()
-            onError(error.localizedDescription)
-            return
-        }
 
         resultsTask = Task { @MainActor [weak self] in
             do {
@@ -159,11 +167,9 @@ final class SpeechEngine {
         }
 
         do {
-            try startAudioCapture(
-                deviceID: deviceID,
-                targetFormat: targetFormat,
-                continuation: continuation
-            )
+            try await analyzer.prepareToAnalyze(in: targetFormat)
+            try await analyzer.start(inputSequence: inputStream)
+            try session.start(targetFormat: targetFormat, continuation: continuation)
             isCapturing = true
         } catch {
             await stop()
@@ -176,13 +182,8 @@ final class SpeechEngine {
         downloadProgressTask?.cancel()
         downloadProgressTask = nil
 
-        if let engine = audioEngine {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-            engine.reset()
-            audioEngine = nil
-        }
-
+        captureSession?.stop()
+        captureSession = nil
         isCapturing = false
 
         inputContinuation?.finish()
@@ -250,13 +251,15 @@ final class SpeechEngine {
             onModelStatusChange(.ready)
         }
     }
+}
 
-    private func startAudioCapture(
-        deviceID: AudioDeviceID?,
-        targetFormat: AVAudioFormat,
-        continuation: AsyncStream<AnalyzerInput>.Continuation
-    ) throws {
-        let engine = AVAudioEngine()
+/// Non-isolated AVAudioEngine wrapper so the realtime audio tap closure never inherits
+/// `@MainActor` isolation (which would trigger `_dispatch_assert_queue_fail` in Swift 6).
+private final class AudioCaptureSession: @unchecked Sendable {
+    private let engine = AVAudioEngine()
+    private var isRunning = false
+
+    func prepareInputFormat(deviceID: AudioDeviceID?) throws -> AVAudioFormat {
         let inputNode = engine.inputNode
 
         if let deviceID, let audioUnit = inputNode.audioUnit {
@@ -275,11 +278,28 @@ final class SpeechEngine {
         }
 
         let inputFormat = inputNode.outputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+            throw SpeechEngineError.invalidInputFormat
+        }
+        return inputFormat
+    }
+
+    func start(
+        targetFormat: AVAudioFormat,
+        continuation: AsyncStream<AnalyzerInput>.Continuation
+    ) throws {
+        let inputNode = engine.inputNode
+        let inputFormat = inputNode.outputFormat(forBus: 0)
+
         guard let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
             throw SpeechEngineError.converterCreationFailed
         }
 
-        let bridge = AudioBufferConverterBridge(converter: converter, targetFormat: targetFormat, continuation: continuation)
+        let bridge = AudioBufferConverterBridge(
+            converter: converter,
+            targetFormat: targetFormat,
+            continuation: continuation
+        )
 
         inputNode.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { buffer, _ in
             bridge.process(buffer)
@@ -287,7 +307,15 @@ final class SpeechEngine {
 
         engine.prepare()
         try engine.start()
-        self.audioEngine = engine
+        isRunning = true
+    }
+
+    func stop() {
+        guard isRunning else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        engine.reset()
+        isRunning = false
     }
 }
 
@@ -310,7 +338,7 @@ private final class AudioBufferConverterBridge: @unchecked Sendable {
 
     func process(_ inputBuffer: AVAudioPCMBuffer) {
         let ratio = targetFormat.sampleRate / inputBuffer.format.sampleRate
-        let outputFrameCapacity = AVAudioFrameCount(ceil(Double(inputBuffer.frameLength) * ratio)) + 1
+        let outputFrameCapacity = AVAudioFrameCount(ceil(Double(inputBuffer.frameLength) * ratio)) + 16
         guard let convertedBuffer = AVAudioPCMBuffer(
             pcmFormat: targetFormat,
             frameCapacity: max(1, outputFrameCapacity)
