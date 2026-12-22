@@ -1,0 +1,70 @@
+name: LensPrompt
+options:
+  bundleIdPrefix: com.lensprompt
+  deploymentTarget:
+    macOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    ENABLE_HARDENED_RUNTIME: YES
+
+targets:
+  LensPrompt:
+    type: application
+    platform: macOS
+    sources:
+      - path: LensPrompt
+        excludes:
+          - "**/.gitkeep"
+          - "App/LensPrompt.entitlements"
+    info:
+      path: LensPrompt/App/Info.plist
+      properties:
+        CFBundleDisplayName: LensPrompt
+        LSApplicationCategoryType: public.app-category.productivity
+        NSMicrophoneUsageDescription: "LensPrompt uses your microphone to listen to your speech and scroll your script automatically."
+        NSSpeechRecognitionUsageDescription: "LensPrompt uses on-device speech recognition to match your spoken words with your script."
+    entitlements:
+      path: LensPrompt/App/LensPrompt.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lensprompt.app
+        INFOPLIST_KEY_CFBundleDisplayName: LensPrompt
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        COMBINE_HIDPI_IMAGES: YES
+
+  LensPromptTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/UnitTests
+        excludes:
+          - "**/.gitkeep"
+    dependencies:
+      - target: LensPrompt
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lensprompt.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+
+schemes:
+  LensPrompt:
+    build:
+      targets:
+        LensPrompt: all
+        LensPromptTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LensPromptTests
