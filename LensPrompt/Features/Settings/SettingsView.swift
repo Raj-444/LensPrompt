@@ -1,3 +1,6 @@
+import AVFoundation
+import EventKit
+import Speech
 import SwiftData
 import SwiftUI
 
@@ -483,13 +486,29 @@ struct SettingsView: View {
     private var privacyTab: some View {
         Form {
             Section("Permissions") {
-                LabeledContent("Status") {
-                    Text(permissionState.isGranted ? "Granted" : "Not Granted")
-                        .foregroundStyle(permissionState.isGranted ? .green : .orange)
-                }
+                permissionStatusRow(
+                    title: "Microphone",
+                    status: microphoneStatusLabel,
+                    isGranted: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+                )
+                permissionStatusRow(
+                    title: "Speech Recognition",
+                    status: speechStatusLabel,
+                    isGranted: SFSpeechRecognizer.authorizationStatus() == .authorized
+                )
+                permissionStatusRow(
+                    title: "Camera (Hand Gestures)",
+                    status: cameraStatusLabel,
+                    isGranted: AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+                )
+                permissionStatusRow(
+                    title: "Calendars (Productivity)",
+                    status: calendarStatusLabel,
+                    isGranted: EKEventStore.authorizationStatus(for: .event) == .fullAccess
+                )
 
                 HStack(spacing: 10) {
-                    Button("Request Permissions") {
+                    Button("Request Voice Permissions") {
                         Task { @MainActor in
                             permissionState = await SpeechPermissionManager.requestPermissionsIfNeeded()
                         }
@@ -551,6 +570,53 @@ struct SettingsView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func permissionStatusRow(title: String, status: String, isGranted: Bool) -> some View {
+        LabeledContent(title) {
+            Text(status)
+                .foregroundStyle(isGranted ? .green : .secondary)
+        }
+    }
+
+    private var microphoneStatusLabel: String {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: "Granted"
+        case .denied: "Denied"
+        case .restricted: "Restricted"
+        case .notDetermined: "Not Requested"
+        @unknown default: "Unknown"
+        }
+    }
+
+    private var speechStatusLabel: String {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: "Granted"
+        case .denied: "Denied"
+        case .restricted: "Restricted"
+        case .notDetermined: "Not Requested"
+        @unknown default: "Unknown"
+        }
+    }
+
+    private var cameraStatusLabel: String {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: "Granted"
+        case .denied: "Denied"
+        case .restricted: "Restricted"
+        case .notDetermined: "Not Requested"
+        @unknown default: "Unknown"
+        }
+    }
+
+    private var calendarStatusLabel: String {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess: "Granted"
+        case .denied, .writeOnly: "Denied"
+        case .restricted: "Restricted"
+        case .notDetermined: "Not Requested"
+        @unknown default: "Unknown"
+        }
     }
 
     private var appVersionString: String {

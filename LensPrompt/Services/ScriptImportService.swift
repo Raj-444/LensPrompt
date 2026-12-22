@@ -8,12 +8,15 @@ struct ImportedScriptContent: Equatable, Sendable {
 
 enum ScriptImportError: LocalizedError, Equatable {
     case unsupportedFileType(String)
+    case fileTooLarge
     case unreadableFile
 
     var errorDescription: String? {
         switch self {
         case .unsupportedFileType(let ext):
             "Unsupported file type '.\(ext)'. Only TXT and Markdown files can be imported."
+        case .fileTooLarge:
+            "The selected file is larger than 10 MB and cannot be imported as a script."
         case .unreadableFile:
             "Could not read the selected file as UTF-8 text."
         }
@@ -21,6 +24,7 @@ enum ScriptImportError: LocalizedError, Equatable {
 }
 
 enum ScriptImportService {
+    static let maxImportBytes = 10 * 1024 * 1024 // 10 MB
     static let supportedExtensions: Set<String> = ["txt", "md", "markdown"]
 
     static var supportedContentTypes: [UTType] {
@@ -45,6 +49,12 @@ enum ScriptImportService {
         let ext = url.pathExtension.lowercased()
         guard supportedExtensions.contains(ext) else {
             throw ScriptImportError.unsupportedFileType(ext)
+        }
+
+        if let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+           let fileSize = values.fileSize,
+           fileSize > maxImportBytes {
+            throw ScriptImportError.fileTooLarge
         }
 
         let data: Data
