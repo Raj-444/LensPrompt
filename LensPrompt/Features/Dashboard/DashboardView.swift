@@ -242,22 +242,25 @@ struct DashboardView: View {
     }
 
     private var modulesSidebarPanel: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text("Optional Modules")
-                    .font(.caption.weight(.semibold))
+                Text("MODULES")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
                     .foregroundStyle(.secondary)
                 Spacer()
                 SettingsLink {
-                    Text("Configure")
-                        .font(.caption)
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.plain)
+                .help("Configure modules in Settings")
             }
+            .padding(.bottom, 2)
 
-            moduleToggleRow(
-                title: "Hand Gestures",
-                icon: "hand.raised.fill",
+            moduleDockRow(
+                module: .handGestures,
                 isOn: Binding(
                     get: { notchEngine.preferences.handGesturesEnabled },
                     set: { notchEngine.setHandGesturesEnabled($0) }
@@ -270,9 +273,8 @@ struct DashboardView: View {
                 }
             }
 
-            moduleToggleRow(
-                title: "Music Controls",
-                icon: "music.note",
+            moduleDockRow(
+                module: .music,
                 isOn: Binding(
                     get: { notchEngine.preferences.musicModuleEnabled },
                     set: { notchEngine.setMusicModuleEnabled($0) }
@@ -285,24 +287,16 @@ struct DashboardView: View {
                 }
             }
 
-            moduleToggleRow(
-                title: "Productivity",
-                icon: "timer",
+            moduleDockRow(
+                module: .productivity,
                 isOn: Binding(
                     get: { notchEngine.preferences.productivityModuleEnabled },
                     set: { notchEngine.setProductivityModuleEnabled($0) }
-                )
-            )
-            if notchEngine.preferences.productivityModuleEnabled {
-                Button {
+                ),
+                onOpenDashboard: notchEngine.preferences.productivityModuleEnabled ? {
                     isProductivityDashboardPresented = true
-                } label: {
-                    Label("Open Productivity Dashboard", systemImage: "chart.bar.doc.horizontal")
-                        .font(.caption)
-                }
-                .buttonStyle(.link)
-                .padding(.leading, 4)
-            }
+                } : nil
+            )
             if notchEngine.preferences.productivityModuleEnabled,
                notchEngine.productivityEngine.calendarPermission.userMessage != nil {
                 permissionFixButton("Calendar denied — Open Settings") {
@@ -310,56 +304,38 @@ struct DashboardView: View {
                 }
             }
 
-            moduleToggleRow(
-                title: "File Shelf",
-                icon: "tray.and.arrow.down.fill",
+            moduleDockRow(
+                module: .fileShelf,
                 isOn: Binding(
                     get: { notchEngine.preferences.fileShelfEnabled },
                     set: { notchEngine.setFileShelfEnabled($0) }
-                )
-            )
-            if notchEngine.preferences.fileShelfEnabled {
-                Button {
+                ),
+                onOpenDashboard: notchEngine.preferences.fileShelfEnabled ? {
                     isFileShelfDashboardPresented = true
-                } label: {
-                    Label("Open File Shelf", systemImage: "tray.full")
-                        .font(.caption)
-                }
-                .buttonStyle(.link)
-                .padding(.leading, 4)
-            }
+                } : nil
+            )
 
-            moduleToggleRow(
-                title: "Clipboard",
-                icon: "doc.on.clipboard",
+            moduleDockRow(
+                module: .clipboard,
                 isOn: Binding(
                     get: { notchEngine.preferences.clipboardEnabled },
                     set: { notchEngine.setClipboardEnabled($0) }
-                )
-            )
-            if notchEngine.preferences.clipboardEnabled {
-                Button {
+                ),
+                onOpenDashboard: notchEngine.preferences.clipboardEnabled ? {
                     isClipboardDashboardPresented = true
-                } label: {
-                    Label("Open Clipboard History", systemImage: "list.clipboard")
-                        .font(.caption)
-                }
-                .buttonStyle(.link)
-                .padding(.leading, 4)
-            }
+                } : nil
+            )
 
-            moduleToggleRow(
-                title: "System Monitor",
-                icon: "cpu",
+            moduleDockRow(
+                module: .systemMonitor,
                 isOn: Binding(
                     get: { notchEngine.preferences.systemMonitorEnabled },
                     set: { notchEngine.setSystemMonitorEnabled($0) }
                 )
             )
 
-            moduleToggleRow(
-                title: "Weather & Time",
-                icon: "cloud.sun.fill",
+            moduleDockRow(
+                module: .weather,
                 isOn: Binding(
                     get: { notchEngine.preferences.weatherEnabled },
                     set: { notchEngine.setWeatherEnabled($0) }
@@ -368,7 +344,7 @@ struct DashboardView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
     }
@@ -376,21 +352,44 @@ struct DashboardView: View {
     private func permissionFixButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(label, systemImage: "exclamationmark.triangle.fill")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.orange)
         }
         .buttonStyle(.plain)
-        .padding(.leading, 4)
+        .padding(.leading, 28)
     }
 
-    private func moduleToggleRow(title: String, icon: String, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            Label(title, systemImage: icon)
+    private func moduleDockRow(
+        module: ModuleIdentifier,
+        isOn: Binding<Bool>,
+        onOpenDashboard: (() -> Void)? = nil
+    ) -> some View {
+        HStack(spacing: 8) {
+            ModuleIconBadge(module: module, size: 22)
+
+            Text(module.displayName)
                 .font(.callout)
+                .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            if let onOpenDashboard {
+                Button(action: onOpenDashboard) {
+                    Image(systemName: "arrow.up.right.square")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(DS.ModuleIdentity.forModule(module).accent)
+                }
+                .buttonStyle(.plain)
+                .help("Open \(module.displayName) view")
+                .accessibilityLabel("Open \(module.displayName)")
+            }
+
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .accessibilityLabel(module.displayName)
         }
-        .toggleStyle(.switch)
-        .controlSize(.mini)
-        .accessibilityLabel(title)
     }
 
     private var emptyDetailView: some View {
@@ -468,7 +467,7 @@ private struct ScriptSidebarRow: View {
     let onToggleFavorite: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(script.title.isEmpty ? "Untitled Script" : script.title)
@@ -476,17 +475,29 @@ private struct ScriptSidebarRow: View {
                         .lineLimit(1)
 
                     if isActiveInPrompter {
-                        Circle()
-                            .fill(.green)
-                            .frame(width: 6, height: 6)
+                        Text("ON AIR")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.green, in: Capsule())
                             .help("Currently open in prompter")
                     }
                 }
 
-                Text("\(script.wordCount) words · \(script.formattedReadingTime)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text("\(script.wordCount) words · \(script.formattedReadingTime)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+
+                    if script.savedScrollOffset > 0 {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Color.accentColor.opacity(0.85))
+                            .help("Reading position saved")
+                    }
+                }
             }
 
             Spacer(minLength: 4)
@@ -494,13 +505,13 @@ private struct ScriptSidebarRow: View {
             Button(action: onToggleFavorite) {
                 Image(systemName: script.isFavorite ? "star.fill" : "star")
                     .font(.system(size: 12))
-                    .foregroundStyle(script.isFavorite ? .yellow : .secondary.opacity(0.6))
+                    .foregroundStyle(script.isFavorite ? .yellow : .secondary.opacity(0.5))
             }
             .buttonStyle(.plain)
             .help(script.isFavorite ? "Unfavorite" : "Favorite")
             .accessibilityLabel(script.isFavorite ? "Remove from favorites" : "Add to favorites")
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(script.title.isEmpty ? "Untitled Script" : script.title), \(script.wordCount) words, \(script.formattedReadingTime)\(script.isFavorite ? ", favorite" : "")")
     }

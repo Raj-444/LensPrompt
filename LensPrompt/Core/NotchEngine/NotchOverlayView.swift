@@ -32,6 +32,7 @@ struct NotchOverlayView: View {
     @State private var wordYPositions: [Int: CGFloat] = [:]
     @State private var isPointerOverPanel = false
     @State private var isFileDropTargeted = false
+    @State private var didCopyClipboardSnippet = false
 
     static let defaultSampleScript = """
     Welcome to LensPrompt. Keep your eyes right near the camera while you speak naturally and clearly.
@@ -184,14 +185,20 @@ struct NotchOverlayView: View {
                 HStack(spacing: 2) {
                     ForEach(moduleRegistry.enabledNotchWidgets) { widget in
                         let isSelected = widget == activeWidget
+                        let identity = DS.ModuleIdentity.forModule(widget)
                         Button {
-                            moduleRegistry.selectActiveNotchWidget(widget)
+                            withAnimation(reduceMotion ? nil : DS.Motion.quick) {
+                                moduleRegistry.selectActiveNotchWidget(widget)
+                            }
                         } label: {
                             Image(systemName: widget.systemImage)
                                 .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(isSelected ? .black : .white.opacity(0.75))
+                                .foregroundStyle(isSelected ? .white : .white.opacity(0.65))
                                 .frame(width: 20, height: 20)
-                                .background(isSelected ? Color.white : Color.clear, in: Circle())
+                                .background(
+                                    isSelected ? identity.accent : Color.clear,
+                                    in: Circle()
+                                )
                         }
                         .buttonStyle(.plain)
                         .help(widget.displayName)
@@ -872,46 +879,57 @@ struct NotchOverlayView: View {
 
     @ViewBuilder
     private var musicNotchStrip: some View {
+        let theme = DS.ModuleIdentity.forModule(.music)
         switch musicEngine.state {
         case .active(let track):
-            VStack(spacing: 4) {
+            VStack(spacing: 5) {
                 HStack(spacing: 8) {
-                    if let artURL = track.artworkURL {
-                        AsyncImage(url: artURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
+                    ZStack(alignment: .bottomTrailing) {
+                        if let artURL = track.artworkURL {
+                            AsyncImage(url: artURL) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: {
+                                Image(systemName: "music.note")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(theme.accent)
+                            }
+                            .frame(width: 26, height: 26)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        } else {
                             Image(systemName: "music.note")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(Color.accentColor)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(theme.accent)
+                                .frame(width: 26, height: 26)
+                                .background(theme.surfaceTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .accessibilityHidden(true)
                         }
-                        .frame(width: 24, height: 24)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    } else {
-                        Image(systemName: "music.note")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 22, height: 22)
-                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            .accessibilityHidden(true)
+
+                        if track.isPlaying {
+                            Circle()
+                                .fill(theme.accent)
+                                .frame(width: 6, height: 6)
+                                .overlay(Circle().stroke(.black, lineWidth: 1))
+                                .offset(x: 2, y: 2)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 5) {
                             Text(track.title)
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.95))
+                                .foregroundStyle(.white)
                                 .lineLimit(1)
                             Text(track.player.shortBadge)
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.75))
-                                .padding(.horizontal, 4)
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(theme.secondaryAccent)
+                                .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
-                                .background(.white.opacity(0.12), in: Capsule())
+                                .background(theme.accent.opacity(0.22), in: Capsule())
                         }
                         if !track.artist.isEmpty {
                             Text(track.artist)
                                 .font(.system(size: 10))
-                                .foregroundStyle(.white.opacity(0.62))
+                                .foregroundStyle(.white.opacity(0.65))
                                 .lineLimit(1)
                         }
                     }
@@ -925,7 +943,7 @@ struct NotchOverlayView: View {
                             } label: {
                                 Image(systemName: "speaker.wave.1.fill")
                                     .font(.system(size: 9))
-                                    .foregroundStyle(.white.opacity(0.75))
+                                    .foregroundStyle(.white.opacity(0.72))
                                     .frame(width: 20, height: 20)
                                     .background(.white.opacity(0.08), in: Circle())
                             }
@@ -937,7 +955,7 @@ struct NotchOverlayView: View {
                             } label: {
                                 Image(systemName: "speaker.wave.3.fill")
                                     .font(.system(size: 9))
-                                    .foregroundStyle(.white.opacity(0.75))
+                                    .foregroundStyle(.white.opacity(0.72))
                                     .frame(width: 20, height: 20)
                                     .background(.white.opacity(0.08), in: Circle())
                             }
@@ -950,7 +968,7 @@ struct NotchOverlayView: View {
                         } label: {
                             Image(systemName: "backward.fill")
                                 .font(.system(size: 10))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(.white.opacity(0.88))
                                 .frame(width: 22, height: 22)
                                 .background(.white.opacity(0.1), in: Circle())
                         }
@@ -961,10 +979,10 @@ struct NotchOverlayView: View {
                             musicEngine.playPause()
                         } label: {
                             Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 24, height: 24)
-                                .background(.white.opacity(0.18), in: Circle())
+                                .background(theme.accent, in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(track.isPlaying ? "Pause \(track.player.displayName)" : "Play \(track.player.displayName)")
@@ -974,7 +992,7 @@ struct NotchOverlayView: View {
                         } label: {
                             Image(systemName: "forward.fill")
                                 .font(.system(size: 10))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(.white.opacity(0.88))
                                 .frame(width: 22, height: 22)
                                 .background(.white.opacity(0.1), in: Circle())
                         }
@@ -984,43 +1002,69 @@ struct NotchOverlayView: View {
                 }
 
                 if track.durationSeconds > 0 {
-                    ProgressView(value: track.progress)
-                        .progressViewStyle(.linear)
-                        .tint(.white.opacity(0.7))
-                        .scaleEffect(y: 0.55)
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.14))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [theme.accent, theme.secondaryAccent],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: max(4, proxy.size.width * min(max(track.progress, 0), 1)))
+                        }
+                    }
+                    .frame(height: 3)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(
+                LinearGradient(
+                    colors: [theme.accent.opacity(0.18), Color.white.opacity(0.05)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                ),
+                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(theme.accent.opacity(0.32), lineWidth: 0.75)
+            )
             .accessibilityElement(children: .contain)
             .accessibilityLabel("\(track.player.displayName): \(track.title) by \(track.artist)")
 
         case .idle(let player):
             HStack(spacing: 6) {
                 Image(systemName: "music.note")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(theme.accent)
+                Text("\(player.displayName) open — idle")
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.55))
-                Text("\(player.displayName) is open — nothing playing")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(1)
                 Spacer()
                 Button {
                     musicEngine.playPause()
                 } label: {
                     Image(systemName: "play.fill")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
                         .frame(width: 20, height: 20)
-                        .background(.white.opacity(0.12), in: Circle())
+                        .background(theme.accent.opacity(0.85), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Play \(player.displayName)")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(theme.surfaceTint.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(theme.accent.opacity(0.24), lineWidth: 0.75)
+            )
 
         case .permissionDenied(let player):
             HStack(spacing: 8) {
@@ -1044,21 +1088,21 @@ struct NotchOverlayView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
         case .noPlayerRunning:
             HStack(spacing: 6) {
                 Image(systemName: "music.note")
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(theme.accent.opacity(0.7))
                 Text("Apple Music & Spotify are closed")
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(.white.opacity(0.6))
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .padding(.vertical, 5)
+            .background(theme.surfaceTint.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
         case .error(let message):
             HStack(spacing: 6) {
@@ -1071,29 +1115,34 @@ struct NotchOverlayView: View {
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .padding(.vertical, 5)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
         case .disabled:
             EmptyView()
         }
     }
 
-    // MARK: - Optional Productivity Strip (Strictly One Compact Item at a Time)
+    // MARK: - Optional Productivity Strip (Warm Studio Timepiece)
 
     private var productivityNotchStrip: some View {
-        HStack(spacing: 8) {
+        let theme = DS.ModuleIdentity.forModule(.productivity)
+        let activeColor = productivityEngine.pomodoro.phase == .focus ? theme.accent : theme.secondaryAccent
+
+        return HStack(spacing: 8) {
             HStack(spacing: 2) {
                 ForEach(ProductivityItemKind.allCases, id: \.self) { item in
                     let isSelected = productivityEngine.activeItem == item
                     Button {
-                        productivityEngine.selectItem(item)
+                        withAnimation(reduceMotion ? nil : DS.Motion.quick) {
+                            productivityEngine.selectItem(item)
+                        }
                     } label: {
                         Image(systemName: item.systemImage)
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(isSelected ? .black : .white.opacity(0.78))
+                            .foregroundStyle(isSelected ? .black : .white.opacity(0.75))
                             .frame(width: 20, height: 18)
-                            .background(isSelected ? Color.white : Color.clear, in: Capsule())
+                            .background(isSelected ? activeColor : Color.clear, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .help(item.label)
@@ -1102,7 +1151,7 @@ struct NotchOverlayView: View {
                 }
             }
             .padding(2)
-            .background(.white.opacity(0.1), in: Capsule())
+            .background(.white.opacity(0.08), in: Capsule())
 
             switch productivityEngine.activeItem {
             case .pomodoro:
@@ -1117,7 +1166,18 @@ struct NotchOverlayView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(
+            LinearGradient(
+                colors: [activeColor.opacity(0.15), Color.white.opacity(0.04)],
+                startPoint: .leading,
+                endPoint: .trailing
+            ),
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(activeColor.opacity(0.32), lineWidth: 0.75)
+        )
     }
 
     @ViewBuilder
@@ -1286,22 +1346,35 @@ struct NotchOverlayView: View {
         }
     }
 
-    // MARK: - Optional File Shelf Strip (Holds References Only)
+    // MARK: - Optional File Shelf Strip (Indigo Tactile Drop Tray)
 
     private var fileShelfStrip: some View {
-        HStack(spacing: 6) {
+        let theme = DS.ModuleIdentity.forModule(.fileShelf)
+        return HStack(spacing: 7) {
             Image(systemName: "tray.and.arrow.down.fill")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(isFileDropTargeted ? Color.accentColor : Color.white.opacity(0.65))
+                .foregroundStyle(isFileDropTargeted ? .white : theme.secondaryAccent)
+                .frame(width: 20, height: 20)
+                .background(
+                    isFileDropTargeted ? theme.accent : theme.surfaceTint,
+                    in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                )
                 .accessibilityHidden(true)
 
             if fileShelfEngine.isEmpty {
-                Text(isFileDropTargeted ? "Release to add to shelf" : "Drop files here to hold references")
-                    .font(.system(size: 10))
-                    .foregroundStyle(isFileDropTargeted ? Color.white : Color.white.opacity(0.55))
+                Text(isFileDropTargeted ? "Release to shelve files" : "Drop files here to hold references")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(isFileDropTargeted ? Color.white : Color.white.opacity(0.65))
                     .lineLimit(1)
                 Spacer()
             } else {
+                Text("\(fileShelfEngine.items.count)")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(theme.secondaryAccent)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(theme.accent.opacity(0.22), in: Capsule())
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
                         ForEach(fileShelfEngine.items) { item in
@@ -1315,7 +1388,7 @@ struct NotchOverlayView: View {
                 } label: {
                     Text("Clear")
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(.white.opacity(0.85))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                         .background(.white.opacity(0.12), in: Capsule())
@@ -1327,9 +1400,16 @@ struct NotchOverlayView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .glassEffect(
-            isFileDropTargeted ? .regular.tint(Color.accentColor.opacity(0.35)) : .regular,
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .background(
+            isFileDropTargeted ? theme.accent.opacity(0.28) : theme.surfaceTint.opacity(0.65),
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(
+                    isFileDropTargeted ? theme.secondaryAccent : theme.accent.opacity(0.4),
+                    style: StrokeStyle(lineWidth: isFileDropTargeted ? 1.5 : 0.9, dash: fileShelfEngine.isEmpty ? [4, 3] : [])
+                )
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("File shelf")
@@ -1391,100 +1471,156 @@ struct NotchOverlayView: View {
         .accessibilityHint("Drag out to share or drop into another app")
     }
 
-    // MARK: - Optional Clipboard & System Monitor Strips
+    // MARK: - Optional Clipboard, System Monitor & Weather Strips
 
     private var clipboardNotchStrip: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "doc.on.clipboard")
+        let theme = DS.ModuleIdentity.forModule(.clipboard)
+        return HStack(spacing: 8) {
+            Image(systemName: clipboardEngine.entries.first?.isLink == true ? "link" : "doc.on.clipboard")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(theme.accent)
+                .frame(width: 20, height: 20)
+                .background(theme.surfaceTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
 
             if let latest = clipboardEngine.entries.first {
                 Text(latest.content)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .font(.system(size: 10, weight: .medium, design: latest.isLink ? .monospaced : .default))
+                    .foregroundStyle(.white.opacity(0.94))
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Button {
                     clipboardEngine.copyToPasteboard(latest)
+                    withAnimation(reduceMotion ? nil : DS.Motion.quick) {
+                        didCopyClipboardSnippet = true
+                    }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(1.2))
+                        withAnimation(reduceMotion ? nil : DS.Motion.quick) {
+                            didCopyClipboardSnippet = false
+                        }
+                    }
                 } label: {
-                    Text("Copy")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(.white.opacity(0.14), in: Capsule())
+                    HStack(spacing: 3) {
+                        Image(systemName: didCopyClipboardSnippet ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 8, weight: .bold))
+                        Text(didCopyClipboardSnippet ? "Copied" : "Copy")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(didCopyClipboardSnippet ? .black : .white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(didCopyClipboardSnippet ? theme.secondaryAccent : theme.accent.opacity(0.4), in: Capsule())
                 }
                 .buttonStyle(.plain)
             } else {
                 Text("Clipboard history ready")
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.white.opacity(0.62))
                 Spacer()
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(
+            LinearGradient(
+                colors: [theme.accent.opacity(0.15), Color.white.opacity(0.04)],
+                startPoint: .leading,
+                endPoint: .trailing
+            ),
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(theme.accent.opacity(0.32), lineWidth: 0.75)
+        )
     }
 
     private var systemMonitorNotchStrip: some View {
         let s = systemMonitorEngine.snapshot
-        return HStack(spacing: 8) {
-            Image(systemName: "cpu")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+        let theme = DS.ModuleIdentity.forModule(.systemMonitor)
+        let cpuVal = s.cpuUsagePercent ?? 0
+        let ramFraction = s.memoryTotalGB > 0 ? (s.memoryUsedGB / s.memoryTotalGB) : 0
 
-            if let cpu = s.cpuUsagePercent {
-                Text("CPU \(Int(cpu.rounded()))%")
-            } else {
-                Text("CPU …")
-            }
+        return HStack(spacing: 10) {
+            MiniTelemetryBar(
+                label: "CPU",
+                valueText: s.cpuUsagePercent.map { "\(Int($0.rounded()))%" } ?? "…",
+                fraction: cpuVal / 100.0,
+                tint: DS.telemetryColor(percent: cpuVal)
+            )
 
             if s.memoryTotalGB > 0 {
-                Text(String(format: "RAM %.1fG", s.memoryUsedGB))
+                MiniTelemetryBar(
+                    label: "RAM",
+                    valueText: String(format: "%.1fG", s.memoryUsedGB),
+                    fraction: ramFraction,
+                    tint: DS.telemetryColor(percent: ramFraction * 100.0)
+                )
             }
 
             if let battery = s.batteryPercent {
-                Label("\(battery)%", systemImage: s.isCharging ? "bolt.fill" : "battery.100")
+                HStack(spacing: 3) {
+                    Image(systemName: s.isCharging ? "bolt.fill" : "battery.100")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(s.isCharging ? .yellow : (battery <= 20 ? .red : theme.accent))
+                    Text("\(battery)%")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.92))
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(.white.opacity(0.08), in: Capsule())
             }
 
             if let free = s.storageFreeGB {
                 Text(String(format: "%.0fG", free))
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.68))
             }
 
             Spacer(minLength: 2)
 
-            Circle()
-                .fill(s.isNetworkConnected ? Color.green : Color.orange)
-                .frame(width: 6, height: 6)
-                .help(s.isNetworkConnected ? "Network online" : "Offline")
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(s.isNetworkConnected ? theme.accent : Color.orange)
+                    .frame(width: 6, height: 6)
+                Text(s.isNetworkConnected ? "ON" : "OFF")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            .help(s.isNetworkConnected ? "Network online" : "Offline")
         }
-        .font(.system(size: 10, weight: .medium, design: .monospaced))
         .lineLimit(1)
-        .minimumScaleFactor(0.85)
-        .foregroundStyle(.white.opacity(0.92))
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(
+            Color(white: 0.09),
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(theme.accent.opacity(0.32), lineWidth: 0.75)
+        )
     }
 
     private var weatherNotchStrip: some View {
         let w = weatherEngine.snapshot
+        let theme = DS.ModuleIdentity.forModule(.weather)
+
         return HStack(spacing: 8) {
             Image(systemName: w.symbolName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+                .symbolRenderingMode(.multicolor)
+                .font(.system(size: 13, weight: .semibold))
 
             if let temp = w.formattedTemperature {
                 Text(temp)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundStyle(.white)
             }
 
             Text(w.statusNote ?? w.conditionDescription)
-                .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.82))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.84))
                 .lineLimit(1)
 
             if weatherEngine.isLocationDenied {
@@ -1502,12 +1638,26 @@ struct NotchOverlayView: View {
             Spacer(minLength: 4)
 
             Text(w.localTimeText)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.95))
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(.black.opacity(0.38), in: Capsule())
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(
+            LinearGradient(
+                colors: [theme.accent.opacity(0.24), Color(red: 0.16, green: 0.24, blue: 0.42).opacity(0.55)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(theme.accent.opacity(0.38), lineWidth: 0.75)
+        )
     }
 }
 

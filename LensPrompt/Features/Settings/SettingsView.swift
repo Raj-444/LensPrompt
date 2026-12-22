@@ -231,28 +231,52 @@ struct SettingsView: View {
 
     private var appearancePreviewCard: some View {
         let baseColor = preferences.textColorOption.color
-        return VStack(alignment: preferences.textAlignment.horizontalAlignment, spacing: preferences.paragraphSpacing / 2) {
-            HStack(spacing: 4) {
-                Text("Keep your eyes")
-                    .foregroundStyle(preferences.dimPreviousText ? baseColor.opacity(0.4) : baseColor.opacity(0.95))
-                Text("near")
-                    .foregroundStyle(baseColor)
-                    .padding(.horizontal, preferences.highlightCurrentWord ? 4 : 0)
-                    .background(
-                        preferences.highlightCurrentWord ? Color.accentColor.opacity(0.55) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 4)
-                    )
-                Text("the camera.")
-                    .foregroundStyle(baseColor.opacity(0.95))
+        return VStack(spacing: 0) {
+            // Mini MacBook notch bezel bar
+            ZStack {
+                HStack {
+                    Circle()
+                        .fill(.green)
+                        .frame(width: 5, height: 5)
+                    Text("LensPrompt")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                    Spacer()
+                    Image(systemName: "eye.slash")
+                        .font(.system(size: 8))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .padding(.horizontal, 12)
+
+                Circle()
+                    .fill(Color(red: 0.14, green: 0.25, blue: 0.38))
+                    .frame(width: 6, height: 6)
             }
-            .font(preferences.prompterFont(for: .compact))
+            .frame(height: 18)
+
+            VStack(alignment: preferences.textAlignment.horizontalAlignment, spacing: preferences.paragraphSpacing / 2) {
+                HStack(spacing: 4) {
+                    Text("Keep your eyes")
+                        .foregroundStyle(preferences.dimPreviousText ? baseColor.opacity(0.4) : baseColor.opacity(0.95))
+                    Text("near")
+                        .foregroundStyle(baseColor)
+                        .padding(.horizontal, preferences.highlightCurrentWord ? 4 : 0)
+                        .background(
+                            preferences.highlightCurrentWord ? Color.accentColor.opacity(0.55) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 4)
+                        )
+                    Text("the camera.")
+                        .foregroundStyle(baseColor.opacity(0.95))
+                }
+                .font(preferences.prompterFont(for: .compact))
+            }
+            .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .scaleEffect(x: preferences.mirrorText ? -1 : 1, y: 1)
         }
-        .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 14)
-        .scaleEffect(x: preferences.mirrorText ? -1 : 1, y: 1)
-        .background(Color.black.opacity(preferences.backgroundOpacity), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15), lineWidth: 1))
+        .background(Color.black.opacity(preferences.backgroundOpacity), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Teleprompter appearance preview")
     }
@@ -306,7 +330,7 @@ struct SettingsView: View {
 
     private var modulesTab: some View {
         Form {
-            Section("Hand Gestures (On-Device)") {
+            Section {
                 Toggle("Enable Hand Gestures", isOn: Binding(
                     get: { preferences.handGesturesEnabled },
                     set: { notchEngine.setHandGesturesEnabled($0) }
@@ -376,9 +400,11 @@ struct SettingsView: View {
                 Text("Off by default. When disabled, Hand Gestures uses zero CPU and never requests camera access. Camera frames are processed strictly in memory and are never saved or sent.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } header: {
+                moduleSectionHeader(.handGestures, title: "Hand Gestures (On-Device)")
             }
 
-            Section("Music Controls (Apple Music & Spotify)") {
+            Section {
                 Toggle("Enable Music Controls", isOn: Binding(
                     get: { preferences.musicModuleEnabled },
                     set: { notchEngine.setMusicModuleEnabled($0) }
@@ -406,9 +432,11 @@ struct SettingsView: View {
                 Text("Off by default. Uses public Apple Events for Apple Music and Spotify only (no private APIs), never launches closed apps, and automatically hides while you are reading a script.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } header: {
+                moduleSectionHeader(.music, title: "Music Controls (Apple Music & Spotify)")
             }
 
-            Section("Productivity (Pomodoro & Next Event)") {
+            Section {
                 Toggle("Enable Productivity Module", isOn: Binding(
                     get: { preferences.productivityModuleEnabled },
                     set: { notchEngine.setProductivityModuleEnabled($0) }
@@ -439,9 +467,11 @@ struct SettingsView: View {
                 Text("Off by default. Shows one compact item at a time in the notch when not reading. Calendar access is read-only and requested only when you select Next Event.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } header: {
+                moduleSectionHeader(.productivity, title: "Productivity (Pomodoro & Next Event)")
             }
 
-            Section("File Shelf") {
+            Section {
                 Toggle("Enable File Shelf", isOn: Binding(
                     get: { preferences.fileShelfEnabled },
                     set: { notchEngine.setFileShelfEnabled($0) }
@@ -464,9 +494,35 @@ struct SettingsView: View {
                 Text("Off by default. Holds lightweight URL references to dropped files only — never moves, copies, or deletes your original files.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } header: {
+                moduleSectionHeader(.fileShelf, title: "File Shelf")
+            }
+
+            Section {
+                Toggle("Enable Clipboard Manager", isOn: Binding(
+                    get: { preferences.clipboardEnabled },
+                    set: { notchEngine.setClipboardEnabled($0) }
+                ))
+                Toggle("Enable System Monitor", isOn: Binding(
+                    get: { preferences.systemMonitorEnabled },
+                    set: { notchEngine.setSystemMonitorEnabled($0) }
+                ))
+                Toggle("Enable Weather & Time", isOn: Binding(
+                    get: { preferences.weatherEnabled },
+                    set: { notchEngine.setWeatherEnabled($0) }
+                ))
+            } header: {
+                moduleSectionHeader(.systemMonitor, title: "Utility Widgets")
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func moduleSectionHeader(_ module: ModuleIdentifier, title: String) -> some View {
+        HStack(spacing: 7) {
+            ModuleIconBadge(module: module, size: 18)
+            Text(title)
+        }
     }
 
     private var musicStatusLabel: String {
