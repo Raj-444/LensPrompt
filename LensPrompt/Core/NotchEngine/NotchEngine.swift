@@ -279,6 +279,9 @@ final class NotchEngine {
             },
             onToggleSize: { [weak self] in
                 self?.toggleSize(animated: true)
+            },
+            onClose: { [weak self] in
+                self?.hide()
             }
         )
     }

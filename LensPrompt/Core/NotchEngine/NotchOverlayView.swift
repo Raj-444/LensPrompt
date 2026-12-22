@@ -17,6 +17,7 @@ struct NotchOverlayView: View {
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
+    let onClose: () -> Void
 
     @State private var voiceScrollOffset: CGFloat = 0
     @State private var voiceViewportHeight: CGFloat = 100
@@ -91,38 +92,42 @@ struct NotchOverlayView: View {
             .padding(.bottom, isFocusMode ? 12 : 0)
 
             if !isFocusMode {
-                if prompterMode == .voice, let banner = voiceStatusBanner {
-                    banner
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                } else if let gestureBanner = handGestureStatusBanner {
-                    gestureBanner
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                }
+                VStack(spacing: 0) {
+                    if prompterMode == .voice, let banner = voiceStatusBanner {
+                        banner
+                            .padding(.horizontal, 14)
+                            .padding(.top, 4)
+                    } else if let gestureBanner = handGestureStatusBanner {
+                        gestureBanner
+                            .padding(.horizontal, 14)
+                            .padding(.top, 4)
+                    }
 
-                if preferences.musicModuleEnabled && !isPrompterActivelyReading {
-                    musicNotchStrip
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                }
+                    if preferences.musicModuleEnabled && !isPrompterActivelyReading {
+                        musicNotchStrip
+                            .padding(.horizontal, 14)
+                            .padding(.top, 4)
+                    }
 
-                if preferences.productivityModuleEnabled && !isPrompterActivelyReading {
-                    productivityNotchStrip
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                }
+                    if preferences.productivityModuleEnabled && !isPrompterActivelyReading {
+                        productivityNotchStrip
+                            .padding(.horizontal, 14)
+                            .padding(.top, 4)
+                    }
 
-                if preferences.fileShelfEnabled && !isPrompterActivelyReading {
-                    fileShelfStrip
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                }
+                    if preferences.fileShelfEnabled && !isPrompterActivelyReading {
+                        fileShelfStrip
+                            .padding(.horizontal, 14)
+                            .padding(.top, 4)
+                    }
 
-                controlBar
-                    .padding(.horizontal, 12)
-                    .padding(.top, 6)
-                    .padding(.bottom, 10)
+                    controlBar
+                        .padding(.horizontal, 12)
+                        .padding(.top, 6)
+                        .padding(.bottom, 10)
+                }
+                .background(Color.black.opacity(preferences.backgroundOpacity))
+                .zIndex(10)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -212,6 +217,7 @@ struct NotchOverlayView: View {
             .offset(y: -scrollEngine.scrollOffset)
         }
         .clipped()
+        .contentShape(Rectangle())
         .mask(fadeMask)
     }
 
@@ -268,6 +274,7 @@ struct NotchOverlayView: View {
             .offset(y: -voiceScrollOffset)
             .animation(.easeOut(duration: 0.28), value: voiceScrollOffset)
             .onPreferenceChange(WordYPositionsPreferenceKey.self) { positions in
+                guard wordYPositions != positions else { return }
                 wordYPositions = positions
                 scrollVoiceViewport(toTokenIndex: voiceTrackingEngine.matchedTokenIndex)
             }
@@ -280,6 +287,7 @@ struct NotchOverlayView: View {
             }
         }
         .clipped()
+        .contentShape(Rectangle())
         .mask(fadeMask)
     }
 
@@ -467,6 +475,17 @@ struct NotchOverlayView: View {
             .buttonStyle(.plain)
             .help(size == .compact ? "Expand prompter" : "Collapse prompter")
             .accessibilityLabel(size == .compact ? "Expand prompter" : "Collapse prompter")
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .frame(width: 24, height: 24)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Hide prompter (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
+            .accessibilityLabel("Close prompter overlay")
         }
     }
 
