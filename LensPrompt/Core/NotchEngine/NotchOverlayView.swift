@@ -46,15 +46,20 @@ struct NotchOverlayView: View {
     """
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: layout.topCornerRadius,
-            bottomLeadingRadius: layout.bottomCornerRadius,
-            bottomTrailingRadius: layout.bottomCornerRadius,
-            topTrailingRadius: layout.topCornerRadius,
-            style: .continuous
+        let shape = NotchContainerShape(
+            isAttachedToNotch: layout.isAttachedToNotch,
+            bottomRadius: layout.bottomCornerRadius,
+            topRadius: layout.topCornerRadius,
+            earRadius: layout.isAttachedToNotch ? 12 : 0
         )
 
         VStack(spacing: 0) {
+            if layout.isAttachedToNotch {
+                notchWingsHeader
+                    .frame(height: layout.notchHeight)
+                    .padding(.horizontal, 18)
+            }
+
             ZStack(alignment: .topTrailing) {
                 ZStack {
                     if prompterMode == .manual {
@@ -70,15 +75,6 @@ struct NotchOverlayView: View {
                 }
                 .scaleEffect(x: preferences.mirrorText ? -1 : 1, y: 1)
 
-                if isFocusMode && handGestureEngine.isCameraActive {
-                    HStack {
-                        cameraActiveIndicator
-                        Spacer()
-                    }
-                    .padding(.top, 4)
-                    .allowsHitTesting(false)
-                }
-
                 if isFocusMode && isPointerOverPanel {
                     Button(action: onToggleFocusMode) {
                         Label("Exit Focus", systemImage: "eye")
@@ -86,8 +82,7 @@ struct NotchOverlayView: View {
                             .foregroundStyle(.white.opacity(0.9))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(.black.opacity(0.75), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.2), lineWidth: 1))
+                            .glassEffect(.regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 4)
@@ -95,8 +90,8 @@ struct NotchOverlayView: View {
                     .accessibilityHint("Shows teleprompter controls again")
                 }
             }
-            .padding(.top, layout.contentTopInset)
-            .padding(.horizontal, 18)
+            .padding(.top, layout.isAttachedToNotch ? 8 : layout.contentTopInset)
+            .padding(.horizontal, 22)
             .padding(.bottom, isFocusMode ? 12 : 0)
 
             if !isFocusMode {
@@ -142,14 +137,14 @@ struct NotchOverlayView: View {
         .overlay {
             if isFileDropTargeted && preferences.fileShelfEnabled && !isPrompterActivelyReading {
                 shape.stroke(Color.accentColor.opacity(0.9), lineWidth: 2)
-            } else {
+            } else if !layout.isAttachedToNotch {
                 shape.stroke(
                     LinearGradient(
                         colors: [.white.opacity(0.24), .white.opacity(0.08)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: layout.isAttachedToNotch ? 0.75 : 1
+                    lineWidth: 1
                 )
             }
         }
@@ -264,6 +259,78 @@ struct NotchOverlayView: View {
 
     private var isPrompterActivelyReading: Bool {
         scrollEngine.isPlayingOrCountingDown || voiceTrackingEngine.isListening
+    }
+
+    // MARK: - Top Notch Wings (Left & Right of Physical Camera)
+
+    private var notchWingsHeader: some View {
+        HStack(spacing: 0) {
+            // Left wing (beside camera)
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isPrompterActivelyReading ? Color.green : Color.accentColor.opacity(0.85))
+                    .frame(width: 6, height: 6)
+
+                if let gesture = handGestureEngine.lastTriggeredGesture {
+                    Text(gesture.feedbackLabel)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                } else if handGestureEngine.isCameraActive {
+                    cameraActiveIndicator
+                } else {
+                    Text("LensPrompt")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.68))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+
+            // Hardware camera safe zone (pure black, never obscured)
+            Spacer()
+                .frame(width: layout.notchWidth + 12)
+
+            // Right wing (beside camera): Focus, Expand, Close
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+
+                if !isFocusMode || isPointerOverPanel {
+                    Button(action: onToggleFocusMode) {
+                        Image(systemName: isFocusMode ? "eye" : "eye.slash")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .frame(width: 20, height: 20)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Focus Mode (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))")
+                    .accessibilityLabel(isFocusMode ? "Exit Focus Mode" : "Enter Focus Mode")
+
+                    Button(action: onToggleSize) {
+                        Image(systemName: size == .compact ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .frame(width: 20, height: 20)
+                    }
+                    .buttonStyle(.plain)
+                    .help(size == .compact ? "Expand prompter" : "Collapse prompter")
+                    .accessibilityLabel(size == .compact ? "Expand prompter" : "Collapse prompter")
+
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .frame(width: 20, height: 20)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Hide prompter (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
+                    .accessibilityLabel("Close prompter overlay")
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
     }
 
     // MARK: - Manual Mode Viewport
@@ -512,11 +579,11 @@ struct NotchOverlayView: View {
         .allowsHitTesting(false)
     }
 
-    // MARK: - Bottom Control Bar (macOS 26 Liquid Glass)
+    // MARK: - Bottom Control Bar (Clean macOS 26 Liquid Glass)
 
     private var controlBar: some View {
-        GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
                 modeSwitcher
 
                 if prompterMode == .manual {
@@ -527,51 +594,37 @@ struct NotchOverlayView: View {
 
                 Spacer(minLength: 4)
 
-                if let gesture = handGestureEngine.lastTriggeredGesture {
-                    Text(gesture.feedbackLabel)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .glassEffect(.regular.tint(Color.accentColor.opacity(0.45)), in: Capsule())
-                        .transition(.opacity)
-                } else if handGestureEngine.isCameraActive {
-                    cameraActiveIndicator
-                }
+                if !layout.isAttachedToNotch {
+                    Button(action: onToggleFocusMode) {
+                        Image(systemName: "eye.slash")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.88))
+                            .frame(width: 24, height: 24)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Focus Mode (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))")
 
-                Button(action: onToggleFocusMode) {
-                    Image(systemName: "eye.slash")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .frame(width: 24, height: 24)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Focus Mode (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))")
-                .accessibilityLabel("Enter Focus Mode")
-                .accessibilityHint("Hides prompter controls during recording")
+                    Button(action: onToggleSize) {
+                        Image(systemName: size == .compact ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.88))
+                            .frame(width: 24, height: 24)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(size == .compact ? "Expand prompter" : "Collapse prompter")
 
-                Button(action: onToggleSize) {
-                    Image(systemName: size == .compact ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .frame(width: 24, height: 24)
-                        .glassEffect(.regular.interactive(), in: Circle())
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.88))
+                            .frame(width: 24, height: 24)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Hide prompter (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
                 }
-                .buttonStyle(.plain)
-                .help(size == .compact ? "Expand prompter" : "Collapse prompter")
-                .accessibilityLabel(size == .compact ? "Expand prompter" : "Collapse prompter")
-
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .frame(width: 24, height: 24)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Hide prompter (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
-                .accessibilityLabel("Close prompter overlay")
             }
         }
     }
@@ -630,61 +683,38 @@ struct NotchOverlayView: View {
         .help("Restart script")
         .accessibilityLabel("Restart script")
 
-        HStack(spacing: 3) {
+        Menu {
             ForEach(ScrollSpeedPreset.allCases, id: \.self) { preset in
-                let isSelected = scrollEngine.speedPreset == preset
                 Button {
                     scrollEngine.selectSpeedPreset(preset)
                 } label: {
-                    Text(preset.label)
-                        .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? .black : .white.opacity(0.75))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                        .background(
-                            isSelected ? Color.white : Color.white.opacity(0.08),
-                            in: Capsule()
-                        )
+                    Text(scrollEngine.speedPreset == preset ? "✓ \(preset.label)" : preset.label)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(preset.label) scroll speed")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-        }
-
-        if scrollEngine.speedPreset == .custom {
+            Divider()
+            Button("Faster (\(GlobalHotkeyAction.faster.displayShortcut))") {
+                scrollEngine.increaseSpeed()
+            }
+            Button("Slower (\(GlobalHotkeyAction.slower.displayShortcut))") {
+                scrollEngine.decreaseSpeed()
+            }
+        } label: {
             HStack(spacing: 3) {
-                Button {
-                    scrollEngine.decreaseSpeed()
-                } label: {
-                    Image(systemName: "minus")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 18, height: 18)
-                        .background(.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Decrease scroll speed")
-
-                Text("\(Int(scrollEngine.effectiveSpeed))")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.88))
-                    .frame(minWidth: 22)
-                    .accessibilityLabel("Scroll speed \(Int(scrollEngine.effectiveSpeed)) points per second")
-
-                Button {
-                    scrollEngine.increaseSpeed()
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 18, height: 18)
-                        .background(.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Increase scroll speed")
+                Text("\(scrollEngine.speedPreset.label) · \(Int(scrollEngine.effectiveSpeed))")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.9))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.65))
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Scroll speed \(scrollEngine.speedPreset.label)")
     }
 
     @ViewBuilder
@@ -1472,5 +1502,54 @@ private struct WordYPositionsPreferenceKey: PreferenceKey {
 
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// Authentic MacBook notch extension shape: concave top ears that merge seamlessly
+/// into the physical black bezel, with continuous rounded bottom corners.
+private struct NotchContainerShape: Shape {
+    let isAttachedToNotch: Bool
+    let bottomRadius: CGFloat
+    let topRadius: CGFloat
+    let earRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        guard isAttachedToNotch, earRadius > 0 else {
+            return RoundedRectangle(cornerRadius: bottomRadius, style: .continuous).path(in: rect)
+        }
+
+        let r = min(bottomRadius, rect.height / 2, rect.width / 4)
+        let ear = min(earRadius, rect.width / 8)
+
+        var path = Path()
+        // Start at top-left outer ear flush with screen bezel
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        // Top edge across the entire width flush with top of screen
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        // Concave right ear curving inward
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - ear, y: rect.minY + ear),
+            control: CGPoint(x: rect.maxX - ear, y: rect.minY)
+        )
+        // Right side down to bottom-right corner
+        path.addLine(to: CGPoint(x: rect.maxX - ear, y: rect.maxY - r))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - ear - r, y: rect.maxY),
+            control: CGPoint(x: rect.maxX - ear, y: rect.maxY)
+        )
+        // Bottom edge
+        path.addLine(to: CGPoint(x: rect.minX + ear + r, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + ear, y: rect.maxY - r),
+            control: CGPoint(x: rect.minX + ear, y: rect.maxY)
+        )
+        // Left side up to concave left ear
+        path.addLine(to: CGPoint(x: rect.minX + ear, y: rect.minY + ear))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: rect.minY),
+            control: CGPoint(x: rect.minX + ear, y: rect.minY)
+        )
+        path.closeSubpath()
+        return path
     }
 }

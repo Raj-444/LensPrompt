@@ -125,6 +125,9 @@ struct DashboardView: View {
             if selectedScriptID == nil {
                 selectedScriptID = scripts.first?.id
             }
+            if !notchEngine.isVisible {
+                notchEngine.show()
+            }
         }
     }
 

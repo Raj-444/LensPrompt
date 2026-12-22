@@ -22,6 +22,10 @@ enum NotchPanelSize: String, CaseIterable, Equatable, Sendable {
 struct NotchPanelLayout: Equatable, Sendable {
     let frame: CGRect
     let isAttachedToNotch: Bool
+    /// Exact width of the physical hardware notch (0 on non-notch displays).
+    let notchWidth: CGFloat
+    /// Exact height of the physical hardware notch / menu bar safe inset (0 on non-notch displays).
+    let notchHeight: CGFloat
     /// Top padding inside the panel so text starts just below the camera housing.
     let contentTopInset: CGFloat
     let bottomCornerRadius: CGFloat
@@ -31,14 +35,14 @@ struct NotchPanelLayout: Equatable, Sendable {
 enum NotchLayoutCalculator {
     private static let horizontalScreenPadding: CGFloat = 16
     private static let floatingTopMargin: CGFloat = 12
-    private static let cameraClearance: CGFloat = 8
+    private static let cameraClearance: CGFloat = 10
     private static let floatingContentTopInset: CGFloat = 14
 
-    private static let compactWidth: CGFloat = 440
-    private static let expandedWidth: CGFloat = 620
+    private static let compactWidth: CGFloat = 480
+    private static let expandedWidth: CGFloat = 640
 
-    private static let compactContentHeight: CGFloat = 124
-    private static let expandedContentHeight: CGFloat = 256
+    private static let compactContentHeight: CGFloat = 132
+    private static let expandedContentHeight: CGFloat = 264
 
     static func layout(
         for geometry: DisplayNotchGeometry,
@@ -56,11 +60,11 @@ enum NotchLayoutCalculator {
         }
         let contentHeight = baseContentHeight + max(0, extraHeight)
 
-        let maxAllowedWidth = max(240, geometry.screenFrame.width - horizontalScreenPadding * 2)
+        let maxAllowedWidth = max(260, geometry.screenFrame.width - horizontalScreenPadding * 2)
 
         if let notchRect = geometry.notchRect {
-            // Ensure the panel is comfortably wider than the physical notch so it frames it cleanly.
-            let minimumNotchExtensionWidth = notchRect.width + (size == .compact ? 120 : 240)
+            // Leave generous wings on both sides of the physical camera notch.
+            let minimumNotchExtensionWidth = notchRect.width + (size == .compact ? 220 : 340)
             let width = min(max(baseWidth, minimumNotchExtensionWidth), maxAllowedWidth)
             let topInset = notchRect.height + cameraClearance
             let height = topInset + contentHeight
@@ -76,8 +80,10 @@ enum NotchLayoutCalculator {
             return NotchPanelLayout(
                 frame: CGRect(x: originX, y: originY, width: width, height: height),
                 isAttachedToNotch: true,
+                notchWidth: notchRect.width,
+                notchHeight: notchRect.height,
                 contentTopInset: topInset,
-                bottomCornerRadius: 20,
+                bottomCornerRadius: 22,
                 topCornerRadius: 0
             )
         } else {
@@ -95,9 +101,11 @@ enum NotchLayoutCalculator {
             return NotchPanelLayout(
                 frame: CGRect(x: originX, y: originY, width: width, height: height),
                 isAttachedToNotch: false,
+                notchWidth: 0,
+                notchHeight: 0,
                 contentTopInset: floatingContentTopInset,
-                bottomCornerRadius: 18,
-                topCornerRadius: 18
+                bottomCornerRadius: 20,
+                topCornerRadius: 20
             )
         }
     }

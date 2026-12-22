@@ -114,8 +114,11 @@ struct NotchEngineTests {
         #expect(!panel.canBecomeKey)
         #expect(!panel.canBecomeMain)
         #expect(!panel.hidesOnDeactivate)
-        #expect(panel.level == .statusBar)
+        #expect(panel.level.rawValue > NSWindow.Level.statusBar.rawValue)
         #expect(panel.collectionBehavior.contains(.canJoinAllSpaces))
         #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+        // Ensure constrainFrameRect does not clamp panel below the menu bar.
+        let topRect = CGRect(x: 500, y: 780, width: 480, height: 176)
+        #expect(panel.constrainFrameRect(topRect, to: nil) == topRect)
     }
 }
