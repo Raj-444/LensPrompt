@@ -79,6 +79,12 @@ final class ProductivityEngine {
     func selectItem(_ item: ProductivityItemKind) {
         guard activeItem != item else { return }
         activeItem = item
+        if item == .calendar && isEnabled {
+            permissionTask?.cancel()
+            permissionTask = Task { @MainActor [weak self] in
+                await self?.refreshCalendarNow()
+            }
+        }
         syncCalendarLifecycle()
     }
 

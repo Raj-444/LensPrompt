@@ -42,17 +42,19 @@ enum NotchLayoutCalculator {
 
     static func layout(
         for geometry: DisplayNotchGeometry,
-        size: NotchPanelSize
+        size: NotchPanelSize,
+        extraHeight: CGFloat = 0
     ) -> NotchPanelLayout {
         let baseWidth: CGFloat = switch size {
         case .compact: compactWidth
         case .expanded: expandedWidth
         }
 
-        let contentHeight: CGFloat = switch size {
+        let baseContentHeight: CGFloat = switch size {
         case .compact: compactContentHeight
         case .expanded: expandedContentHeight
         }
+        let contentHeight = baseContentHeight + max(0, extraHeight)
 
         let maxAllowedWidth = max(240, geometry.screenFrame.width - horizontalScreenPadding * 2)
 

@@ -38,6 +38,9 @@ final class MusicEngine {
             stopPolling()
             state = .disabled
         } else {
+            // Trigger an immediate refresh so macOS prompts for Automation permission right away
+            // if Apple Music or Spotify is running.
+            triggerRefresh()
             syncPollingLifecycle()
         }
     }

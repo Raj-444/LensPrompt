@@ -70,16 +70,19 @@ final class NotchEngine {
     func setHandGesturesEnabled(_ enabled: Bool) {
         preferences.handGesturesEnabled = enabled
         handGestureEngine.setEnabled(enabled)
+        reposition(animated: true)
     }
 
     func setMusicModuleEnabled(_ enabled: Bool) {
         preferences.musicModuleEnabled = enabled
         musicEngine.setEnabled(enabled)
+        reposition(animated: true)
     }
 
     func setProductivityModuleEnabled(_ enabled: Bool) {
         preferences.productivityModuleEnabled = enabled
         productivityEngine.setEnabled(enabled)
+        reposition(animated: true)
     }
 
     func setFileShelfEnabled(_ enabled: Bool) {
@@ -87,7 +90,7 @@ final class NotchEngine {
         if !enabled {
             fileShelfEngine.clear()
         }
-        refreshOverlayContent()
+        reposition(animated: true)
     }
 
     func setPrompterMode(_ mode: PrompterMode) {
@@ -163,7 +166,11 @@ final class NotchEngine {
         guard let screen = targetScreen() else { return }
 
         let geometry = DisplayNotchGeometry.from(screen: screen)
-        let layout = NotchLayoutCalculator.layout(for: geometry, size: panelSize)
+        let layout = NotchLayoutCalculator.layout(
+            for: geometry,
+            size: panelSize,
+            extraHeight: activeModuleExtraHeight
+        )
         currentGeometry = geometry
         currentLayout = layout
 
@@ -228,12 +235,28 @@ final class NotchEngine {
         guard let screen = targetScreen() else { return }
 
         let geometry = DisplayNotchGeometry.from(screen: screen)
-        let layout = NotchLayoutCalculator.layout(for: geometry, size: panelSize)
+        let layout = NotchLayoutCalculator.layout(
+            for: geometry,
+            size: panelSize,
+            extraHeight: activeModuleExtraHeight
+        )
         currentGeometry = geometry
         currentLayout = layout
 
         guard panel != nil else { return }
         updatePanel(layout: layout, animated: animated)
+    }
+
+    private var activeModuleExtraHeight: CGFloat {
+        guard !isFocusMode else { return 0 }
+        let isReading = scrollEngine.isPlayingOrCountingDown || voiceTrackingEngine.isListening
+        guard !isReading else { return 0 }
+
+        var extra: CGFloat = 0
+        if preferences.musicModuleEnabled { extra += 42 }
+        if preferences.productivityModuleEnabled { extra += 38 }
+        if preferences.fileShelfEnabled { extra += 38 }
+        return extra
     }
 
     private func persistCurrentReadingPosition() {
@@ -282,6 +305,9 @@ final class NotchEngine {
             },
             onClose: { [weak self] in
                 self?.hide()
+            },
+            onReadingStateChanged: { [weak self] in
+                self?.reposition(animated: true)
             }
         )
     }

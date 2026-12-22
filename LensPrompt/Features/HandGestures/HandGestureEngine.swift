@@ -52,7 +52,16 @@ final class HandGestureEngine {
         if !enabled {
             stopCamera()
         } else {
-            syncCameraLifecycle()
+            // Request camera permission immediately when the user first enables Hand Gestures,
+            // even if the prompter overlay is not open yet. Camera only starts when prompter is visible.
+            activationTask?.cancel()
+            activationTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                let status = await Self.requestCameraPermissionIfNeeded()
+                self.permissionState = status
+                guard !Task.isCancelled, self.isEnabled else { return }
+                self.syncCameraLifecycle()
+            }
         }
     }
 

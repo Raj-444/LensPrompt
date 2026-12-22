@@ -202,6 +202,17 @@ struct DashboardView: View {
                 }
                 .help("Open Settings (⌘,)")
                 .accessibilityLabel("Open Settings")
+
+                Button {
+                    notchEngine.toggleVisibility()
+                } label: {
+                    Label(
+                        notchEngine.isVisible ? "Hide Notch" : "Show Notch",
+                        systemImage: notchEngine.isVisible ? "rectangle.topthird.inset.filled" : "macwindow.on.rectangle"
+                    )
+                }
+                .help("Show or hide the notch overlay (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
+                .accessibilityLabel(notchEngine.isVisible ? "Hide notch overlay" : "Show notch overlay")
             }
         }
     }
@@ -228,6 +239,12 @@ struct DashboardView: View {
                     set: { notchEngine.setHandGesturesEnabled($0) }
                 )
             )
+            if notchEngine.preferences.handGesturesEnabled,
+               notchEngine.handGestureEngine.permissionState.userMessage != nil {
+                permissionFixButton("Camera denied — Open Settings") {
+                    notchEngine.handGestureEngine.openCameraPrivacySettings()
+                }
+            }
 
             moduleToggleRow(
                 title: "Music Controls",
@@ -237,6 +254,12 @@ struct DashboardView: View {
                     set: { notchEngine.setMusicModuleEnabled($0) }
                 )
             )
+            if notchEngine.preferences.musicModuleEnabled,
+               case .permissionDenied = notchEngine.musicEngine.state {
+                permissionFixButton("Automation denied — Open Settings") {
+                    notchEngine.musicEngine.openAutomationSettings()
+                }
+            }
 
             moduleToggleRow(
                 title: "Productivity",
@@ -246,6 +269,12 @@ struct DashboardView: View {
                     set: { notchEngine.setProductivityModuleEnabled($0) }
                 )
             )
+            if notchEngine.preferences.productivityModuleEnabled,
+               notchEngine.productivityEngine.calendarPermission.userMessage != nil {
+                permissionFixButton("Calendar denied — Open Settings") {
+                    notchEngine.productivityEngine.openCalendarPrivacySettings()
+                }
+            }
 
             moduleToggleRow(
                 title: "File Shelf",
@@ -256,9 +285,21 @@ struct DashboardView: View {
                 )
             )
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(.quaternary.opacity(0.25))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+    }
+
+    private func permissionFixButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(label, systemImage: "exclamationmark.triangle.fill")
+                .font(.caption2)
+                .foregroundStyle(.orange)
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 4)
     }
 
     private func moduleToggleRow(title: String, icon: String, isOn: Binding<Bool>) -> some View {

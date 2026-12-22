@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct NotchOverlayView: View {
     let layout: NotchPanelLayout
@@ -18,6 +19,7 @@ struct NotchOverlayView: View {
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
     let onClose: () -> Void
+    let onReadingStateChanged: () -> Void
 
     @State private var voiceScrollOffset: CGFloat = 0
     @State private var voiceViewportHeight: CGFloat = 100
@@ -146,17 +148,22 @@ struct NotchOverlayView: View {
         .overlay {
             if isFileDropTargeted && preferences.fileShelfEnabled && !isPrompterActivelyReading {
                 shape.stroke(Color.accentColor.opacity(0.9), lineWidth: 2)
-            } else if !layout.isAttachedToNotch {
-                shape.stroke(.white.opacity(0.14), lineWidth: 1)
+            } else {
+                shape.stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.24), .white.opacity(0.08)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: layout.isAttachedToNotch ? 0.75 : 1
+                )
             }
         }
-        .dropDestination(for: URL.self) { urls, _ in
+        .onDrop(of: [.fileURL], isTargeted: $isFileDropTargeted) { providers in
             guard preferences.fileShelfEnabled && !isPrompterActivelyReading else {
                 return false
             }
-            return fileShelfEngine.addFiles(urls) > 0
-        } isTargeted: { targeted in
-            isFileDropTargeted = targeted
+            return handleDroppedFileProviders(providers)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("LensPrompt Teleprompter Overlay")
@@ -174,7 +181,33 @@ struct NotchOverlayView: View {
         .onChange(of: isPrompterActivelyReading) { _, isReading in
             musicEngine.setPrompterReading(isReading)
             productivityEngine.setPrompterReading(isReading)
+            onReadingStateChanged()
         }
+    }
+
+    private func handleDroppedFileProviders(_ providers: [NSItemProvider]) -> Bool {
+        let matching = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !matching.isEmpty else { return false }
+
+        for provider in matching {
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                let resolvedURL: URL? = if let data = item as? Data {
+                    URL(dataRepresentation: data, relativeTo: nil)
+                } else if let url = item as? URL {
+                    url
+                } else if let nsURL = item as? NSURL {
+                    nsURL as URL
+                } else {
+                    nil
+                }
+
+                guard let resolvedURL else { return }
+                Task { @MainActor in
+                    fileShelfEngine.addFiles([resolvedURL])
+                }
+            }
+        }
+        return true
     }
 
     private var isPrompterActivelyReading: Bool {
@@ -427,65 +460,67 @@ struct NotchOverlayView: View {
         .allowsHitTesting(false)
     }
 
-    // MARK: - Bottom Control Bar
+    // MARK: - Bottom Control Bar (macOS 26 Liquid Glass)
 
     private var controlBar: some View {
-        HStack(spacing: 6) {
-            modeSwitcher
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                modeSwitcher
 
-            if prompterMode == .manual {
-                manualControls
-            } else {
-                voiceControls
+                if prompterMode == .manual {
+                    manualControls
+                } else {
+                    voiceControls
+                }
+
+                Spacer(minLength: 4)
+
+                if let gesture = handGestureEngine.lastTriggeredGesture {
+                    Text(gesture.feedbackLabel)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .glassEffect(.regular.tint(Color.accentColor.opacity(0.45)), in: Capsule())
+                        .transition(.opacity)
+                } else if handGestureEngine.isCameraActive {
+                    cameraActiveIndicator
+                }
+
+                Button(action: onToggleFocusMode) {
+                    Image(systemName: "eye.slash")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.88))
+                        .frame(width: 24, height: 24)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Focus Mode (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))")
+                .accessibilityLabel("Enter Focus Mode")
+                .accessibilityHint("Hides prompter controls during recording")
+
+                Button(action: onToggleSize) {
+                    Image(systemName: size == .compact ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.88))
+                        .frame(width: 24, height: 24)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(size == .compact ? "Expand prompter" : "Collapse prompter")
+                .accessibilityLabel(size == .compact ? "Expand prompter" : "Collapse prompter")
+
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.88))
+                        .frame(width: 24, height: 24)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Hide prompter (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
+                .accessibilityLabel("Close prompter overlay")
             }
-
-            Spacer(minLength: 4)
-
-            if let gesture = handGestureEngine.lastTriggeredGesture {
-                Text(gesture.feedbackLabel)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.45), in: Capsule())
-                    .transition(.opacity)
-            } else if handGestureEngine.isCameraActive {
-                cameraActiveIndicator
-            }
-
-            Button(action: onToggleFocusMode) {
-                Image(systemName: "eye.slash")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 24, height: 24)
-                    .background(.white.opacity(0.1), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Focus Mode (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))")
-            .accessibilityLabel("Enter Focus Mode")
-            .accessibilityHint("Hides prompter controls during recording")
-
-            Button(action: onToggleSize) {
-                Image(systemName: size == .compact ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 24, height: 24)
-                    .background(.white.opacity(0.1), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .help(size == .compact ? "Expand prompter" : "Collapse prompter")
-            .accessibilityLabel(size == .compact ? "Expand prompter" : "Collapse prompter")
-
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 24, height: 24)
-                    .background(.white.opacity(0.1), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Hide prompter (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))")
-            .accessibilityLabel("Close prompter overlay")
         }
     }
 
@@ -498,7 +533,7 @@ struct NotchOverlayView: View {
                 } label: {
                     Text(mode.label)
                         .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? .black : .white.opacity(0.75))
+                        .foregroundStyle(isSelected ? .black : .white.opacity(0.82))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)
                         .background(
@@ -512,7 +547,7 @@ struct NotchOverlayView: View {
             }
         }
         .padding(2)
-        .background(.white.opacity(0.1), in: Capsule())
+        .glassEffect(.regular, in: Capsule())
     }
 
     @ViewBuilder
@@ -615,8 +650,8 @@ struct NotchOverlayView: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(
-                voiceTrackingEngine.isListening ? Color.green.opacity(0.28) : Color.white.opacity(0.14),
+            .glassEffect(
+                voiceTrackingEngine.isListening ? .regular.tint(.green.opacity(0.35)).interactive() : .regular.interactive(),
                 in: Capsule()
             )
         }
@@ -818,7 +853,7 @@ struct NotchOverlayView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("\(track.player.displayName): \(track.title) by \(track.artist)")
 
@@ -909,19 +944,26 @@ struct NotchOverlayView: View {
 
     private var productivityNotchStrip: some View {
         HStack(spacing: 8) {
-            Button {
-                productivityEngine.toggleActiveItem()
-            } label: {
-                Image(systemName: productivityEngine.activeItem == .pomodoro ? "timer" : "calendar.badge.clock")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 20, height: 20)
-                    .background(.white.opacity(0.1), in: Circle())
+            HStack(spacing: 2) {
+                ForEach(ProductivityItemKind.allCases, id: \.self) { item in
+                    let isSelected = productivityEngine.activeItem == item
+                    Button {
+                        productivityEngine.selectItem(item)
+                    } label: {
+                        Image(systemName: item == .pomodoro ? "timer" : "calendar")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(isSelected ? .black : .white.opacity(0.78))
+                            .frame(width: 22, height: 18)
+                            .background(isSelected ? Color.white : Color.clear, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(item.label)
+                    .accessibilityLabel(item.label)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
             }
-            .buttonStyle(.plain)
-            .help("Switch to \(productivityEngine.activeItem.toggled.label)")
-            .accessibilityLabel("Switch productivity item")
-            .accessibilityValue(productivityEngine.activeItem.label)
+            .padding(2)
+            .background(.white.opacity(0.1), in: Capsule())
 
             if productivityEngine.activeItem == .pomodoro {
                 pomodoroCompactItem
@@ -931,7 +973,7 @@ struct NotchOverlayView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     @ViewBuilder
@@ -1063,9 +1105,9 @@ struct NotchOverlayView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(
-            isFileDropTargeted ? Color.accentColor.opacity(0.18) : Color.white.opacity(0.07),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+        .glassEffect(
+            isFileDropTargeted ? .regular.tint(Color.accentColor.opacity(0.35)) : .regular,
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("File shelf")
