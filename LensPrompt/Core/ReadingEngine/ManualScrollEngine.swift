@@ -31,6 +31,9 @@ final class ManualScrollEngine {
     /// Invoked whenever the user pauses, restarts, or scrubs so callers can persist the reading position.
     var onReadingPositionChanged: ((CGFloat) -> Void)?
 
+    /// Controls whether starting playback uses the 3-second countdown.
+    var isCountdownEnabled = true
+
     var effectiveSpeed: Double {
         speedPreset.defaultPointsPerSecond ?? customSpeed
     }
@@ -72,7 +75,7 @@ final class ManualScrollEngine {
     func togglePlayPause() {
         switch playbackState {
         case .paused:
-            play()
+            play(countdownSeconds: isCountdownEnabled ? Self.defaultCountdownSeconds : 0)
         case .countdown, .playing:
             pause()
         }

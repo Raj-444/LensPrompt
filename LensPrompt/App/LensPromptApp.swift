@@ -4,11 +4,16 @@ import SwiftUI
 @main
 struct LensPromptApp: App {
     @Environment(\.openWindow) private var openWindow
-    @State private var notchEngine = NotchEngine()
+    @State private var preferences: UserPreferences
+    @State private var notchEngine: NotchEngine
 
     private let modelContainer: ModelContainer
 
     init() {
+        let prefs = UserPreferences()
+        _preferences = State(initialValue: prefs)
+        _notchEngine = State(initialValue: NotchEngine(preferences: prefs))
+
         do {
             self.modelContainer = try ScriptStorageService.makeModelContainer()
         } catch {
@@ -19,10 +24,25 @@ struct LensPromptApp: App {
     var body: some Scene {
         WindowGroup("LensPrompt", id: "main") {
             DashboardView(notchEngine: notchEngine)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(preferences.appTheme.colorScheme)
+                .sheet(isPresented: Binding(
+                    get: { !preferences.hasCompletedOnboarding },
+                    set: { isPresented in
+                        if !isPresented {
+                            preferences.hasCompletedOnboarding = true
+                        }
+                    }
+                )) {
+                    OnboardingView(preferences: preferences, notchEngine: notchEngine) {}
+                }
         }
         .modelContainer(modelContainer)
         .defaultSize(width: 960, height: 620)
+
+        Settings {
+            SettingsView(preferences: preferences, notchEngine: notchEngine)
+                .modelContainer(modelContainer)
+        }
 
         MenuBarExtra("LensPrompt", systemImage: "text.viewfinder") {
             if let title = notchEngine.activeScriptTitle {
@@ -33,6 +53,13 @@ struct LensPromptApp: App {
 
             Button(notchEngine.isVisible ? "Hide Prompter  (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))" : "Show Prompter  (\(GlobalHotkeyAction.toggleVisibility.displayShortcut))") {
                 notchEngine.toggleVisibility()
+            }
+
+            Button(notchEngine.isFocusMode ? "Exit Focus Mode  (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))" : "Focus Mode  (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))") {
+                if !notchEngine.isVisible {
+                    notchEngine.show()
+                }
+                notchEngine.toggleFocusMode()
             }
 
             Menu("Mode: \(notchEngine.prompterMode.label)") {
@@ -117,6 +144,10 @@ struct LensPromptApp: App {
             Button("Open LensPrompt") {
                 openWindow(id: "main")
                 NSApp.activate()
+            }
+
+            SettingsLink {
+                Text("Settings…")
             }
 
             Divider()

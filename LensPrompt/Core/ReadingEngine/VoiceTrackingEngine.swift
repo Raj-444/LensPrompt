@@ -43,8 +43,11 @@ final class VoiceTrackingEngine {
     private(set) var displayParagraphs: [DisplayScriptParagraph] = []
 
     private var alignmentService = TextAlignmentService(script: "")
+    private var alignmentConfiguration = TextAlignmentConfiguration.default
     private let speechEngine = SpeechEngine()
     private var trackingTask: Task<Void, Never>?
+
+    var onMicrophoneSelected: ((AudioInputDevice) -> Void)?
 
     var isCapturingAudio: Bool {
         speechEngine.isCapturing
@@ -68,11 +71,28 @@ final class VoiceTrackingEngine {
     }
 
     func loadScript(_ text: String) {
-        alignmentService = TextAlignmentService(script: text)
+        alignmentService = TextAlignmentService(script: text, configuration: alignmentConfiguration)
         displayParagraphs = Self.buildDisplayParagraphs(from: text)
         matchedTokenIndex = 0
         confidence = 0
         latestTranscriptSnippet = ""
+    }
+
+    func updateAlignmentSensitivity(_ minConfidence: Double) {
+        alignmentConfiguration.minConfidence = min(max(minConfidence, 0.35), 0.70)
+        let currentPos = alignmentService.currentPosition
+        alignmentService = TextAlignmentService(
+            scriptTokens: alignmentService.scriptTokens,
+            configuration: alignmentConfiguration
+        )
+        alignmentService.reset(to: currentPos)
+    }
+
+    func applyPreferredMicrophone(uid: String?) {
+        refreshMicrophones()
+        if let uid, let match = availableMicrophones.first(where: { $0.uid == uid }) {
+            selectedMicrophoneID = match.id
+        }
     }
 
     func refreshMicrophones() {
@@ -87,6 +107,9 @@ final class VoiceTrackingEngine {
     func selectMicrophone(_ deviceID: AudioDeviceID) {
         guard selectedMicrophoneID != deviceID else { return }
         selectedMicrophoneID = deviceID
+        if let device = availableMicrophones.first(where: { $0.id == deviceID }) {
+            onMicrophoneSelected?(device)
+        }
         if isListening {
             stopTracking()
             startTracking()

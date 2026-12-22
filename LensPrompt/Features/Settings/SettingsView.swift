@@ -1,0 +1,419 @@
+import SwiftData
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Bindable var preferences: UserPreferences
+    let notchEngine: NotchEngine
+
+    @State private var permissionState: SpeechPermissionState = SpeechPermissionManager.currentState()
+    @State private var didResetPositions = false
+
+    var body: some View {
+        TabView {
+            generalTab
+                .tabItem {
+                    Label("General", systemImage: "gearshape")
+                }
+
+            appearanceTab
+                .tabItem {
+                    Label("Appearance", systemImage: "textformat")
+                }
+
+            voiceTab
+                .tabItem {
+                    Label("Voice", systemImage: "waveform")
+                }
+
+            shortcutsTab
+                .tabItem {
+                    Label("Shortcuts", systemImage: "command")
+                }
+
+            privacyTab
+                .tabItem {
+                    Label("Privacy", systemImage: "hand.raised")
+                }
+
+            aboutTab
+                .tabItem {
+                    Label("About", systemImage: "info.circle")
+                }
+        }
+        .frame(width: 560, height: 470)
+        .preferredColorScheme(preferences.appTheme.colorScheme)
+        .onAppear {
+            permissionState = SpeechPermissionManager.currentState()
+            notchEngine.voiceTrackingEngine.refreshMicrophones()
+            notchEngine.voiceTrackingEngine.checkModelStatus()
+        }
+    }
+
+    // MARK: - General
+
+    private var generalTab: some View {
+        Form {
+            Section("Startup") {
+                Toggle("Launch LensPrompt at login", isOn: $preferences.launchAtLogin)
+                    .accessibilityHint("Automatically opens LensPrompt when you log into your Mac")
+            }
+
+            Section("Reading Defaults") {
+                Picker("Default reading mode", selection: $preferences.defaultReadingMode) {
+                    ForEach(PrompterMode.allCases, id: \.self) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+                .onChange(of: preferences.defaultReadingMode) { _, newMode in
+                    notchEngine.setPrompterMode(newMode)
+                }
+
+                Picker("Default prompter size", selection: $preferences.defaultPanelSize) {
+                    ForEach(NotchPanelSize.allCases, id: \.self) { size in
+                        Text(size.label).tag(size)
+                    }
+                }
+                .onChange(of: preferences.defaultPanelSize) { _, newSize in
+                    notchEngine.setSize(newSize, animated: true)
+                }
+
+                Picker("Default scroll speed", selection: $preferences.defaultScrollSpeedPreset) {
+                    ForEach(ScrollSpeedPreset.allCases, id: \.self) { preset in
+                        Text(preset.label).tag(preset)
+                    }
+                }
+                .onChange(of: preferences.defaultScrollSpeedPreset) { _, _ in
+                    notchEngine.applyPreferences()
+                }
+
+                if preferences.defaultScrollSpeedPreset == .custom {
+                    HStack {
+                        Text("Custom speed")
+                        Slider(
+                            value: $preferences.defaultCustomSpeed,
+                            in: ScrollSpeedPreset.minimumSpeed...ScrollSpeedPreset.maximumSpeed,
+                            step: 2
+                        )
+                        .accessibilityLabel("Custom scroll speed")
+                        .accessibilityValue("\(Int(preferences.defaultCustomSpeed)) points per second")
+                        Text("\(Int(preferences.defaultCustomSpeed)) pt/s")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 56, alignment: .trailing)
+                    }
+                    .onChange(of: preferences.defaultCustomSpeed) { _, _ in
+                        notchEngine.applyPreferences()
+                    }
+                }
+
+                Toggle("3-second countdown before scrolling", isOn: $preferences.countdownEnabled)
+                    .onChange(of: preferences.countdownEnabled) { _, enabled in
+                        notchEngine.scrollEngine.isCountdownEnabled = enabled
+                    }
+            }
+
+            Section("Welcome") {
+                Button("Show Welcome Screen Again") {
+                    preferences.hasCompletedOnboarding = false
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Appearance
+
+    private var appearanceTab: some View {
+        Form {
+            Section("Preview") {
+                appearancePreviewCard
+            }
+
+            Section("Theme & Typography") {
+                Picker("App theme", selection: $preferences.appTheme) {
+                    ForEach(AppThemeOption.allCases, id: \.self) { theme in
+                        Text(theme.label).tag(theme)
+                    }
+                }
+
+                Picker("Font", selection: $preferences.fontFamily) {
+                    ForEach(PrompterFontFamily.allCases) { family in
+                        Text(family.label).tag(family)
+                    }
+                }
+
+                Picker("Font weight", selection: $preferences.fontWeight) {
+                    ForEach(PrompterFontWeight.allCases) { weight in
+                        Text(weight.label).tag(weight)
+                    }
+                }
+
+                Picker("Text color", selection: $preferences.textColorOption) {
+                    ForEach(PrompterTextColor.allCases) { colorOption in
+                        Text(colorOption.label).tag(colorOption)
+                    }
+                }
+
+                Picker("Text alignment", selection: $preferences.textAlignment) {
+                    ForEach(PrompterTextAlignment.allCases) { alignment in
+                        Text(alignment.label).tag(alignment)
+                    }
+                }
+
+                HStack {
+                    Text("Font size")
+                    Slider(value: $preferences.fontSize, in: 14...32, step: 1)
+                        .accessibilityLabel("Prompter font size")
+                        .accessibilityValue("\(Int(preferences.fontSize)) points")
+                    Text("\(Int(preferences.fontSize)) pt")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            }
+
+            Section("Layout & Visual Effects") {
+                HStack {
+                    Text("Background opacity")
+                    Slider(value: $preferences.backgroundOpacity, in: 0.55...1.0, step: 0.05)
+                        .accessibilityLabel("Background opacity")
+                        .accessibilityValue("\(Int((preferences.backgroundOpacity * 100).rounded())) percent")
+                    Text("\(Int((preferences.backgroundOpacity * 100).rounded()))%")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+
+                HStack {
+                    Text("Line spacing")
+                    Slider(value: $preferences.lineSpacing, in: 2...16, step: 1)
+                        .accessibilityLabel("Line spacing")
+                        .accessibilityValue("\(Int(preferences.lineSpacing)) points")
+                    Text("\(Int(preferences.lineSpacing)) pt")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+
+                HStack {
+                    Text("Paragraph spacing")
+                    Slider(value: $preferences.paragraphSpacing, in: 6...24, step: 2)
+                        .accessibilityLabel("Paragraph spacing")
+                        .accessibilityValue("\(Int(preferences.paragraphSpacing)) points")
+                    Text("\(Int(preferences.paragraphSpacing)) pt")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+
+                Toggle("Highlight current spoken word", isOn: $preferences.highlightCurrentWord)
+                Toggle("Dim previously spoken text", isOn: $preferences.dimPreviousText)
+                Toggle("Mirror text horizontally (glass teleprompter rig)", isOn: $preferences.mirrorText)
+            }
+
+            Section {
+                Button("Reset Appearance to Defaults") {
+                    preferences.resetAppearanceToDefaults()
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var appearancePreviewCard: some View {
+        let baseColor = preferences.textColorOption.color
+        return VStack(alignment: preferences.textAlignment.horizontalAlignment, spacing: preferences.paragraphSpacing / 2) {
+            HStack(spacing: 4) {
+                Text("Keep your eyes")
+                    .foregroundStyle(preferences.dimPreviousText ? baseColor.opacity(0.4) : baseColor.opacity(0.95))
+                Text("near")
+                    .foregroundStyle(baseColor)
+                    .padding(.horizontal, preferences.highlightCurrentWord ? 4 : 0)
+                    .background(
+                        preferences.highlightCurrentWord ? Color.accentColor.opacity(0.55) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 4)
+                    )
+                Text("the camera.")
+                    .foregroundStyle(baseColor.opacity(0.95))
+            }
+            .font(preferences.prompterFont(for: .compact))
+        }
+        .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .scaleEffect(x: preferences.mirrorText ? -1 : 1, y: 1)
+        .background(Color.black.opacity(preferences.backgroundOpacity), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15), lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Teleprompter appearance preview")
+    }
+
+    // MARK: - Voice
+
+    private var voiceTab: some View {
+        Form {
+            Section("Microphone") {
+                Picker("Input device", selection: Binding(
+                    get: { notchEngine.voiceTrackingEngine.selectedMicrophoneID ?? 0 },
+                    set: { notchEngine.voiceTrackingEngine.selectMicrophone($0) }
+                )) {
+                    ForEach(notchEngine.voiceTrackingEngine.availableMicrophones) { device in
+                        Text(device.name).tag(device.id)
+                    }
+                }
+
+                Button("Refresh Microphones") {
+                    notchEngine.voiceTrackingEngine.refreshMicrophones()
+                }
+            }
+
+            Section("Speech Recognition") {
+                LabeledContent("Language", value: "English (US) — On-device")
+                LabeledContent("Model status", value: notchEngine.voiceTrackingEngine.modelStatus.label)
+
+                HStack {
+                    Text("Match threshold")
+                    Slider(value: $preferences.recognitionSensitivity, in: 0.35...0.70, step: 0.05)
+                        .accessibilityLabel("Voice recognition match threshold")
+                        .accessibilityValue("\(Int((preferences.recognitionSensitivity * 100).rounded())) percent")
+                    Text("\(Int((preferences.recognitionSensitivity * 100).rounded()))%")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+                .onChange(of: preferences.recognitionSensitivity) { _, newValue in
+                    notchEngine.voiceTrackingEngine.updateAlignmentSensitivity(newValue)
+                }
+
+                Text("Lower threshold advances more easily with slight pronunciation differences; higher threshold is stricter against off-script talking.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Shortcuts
+
+    private var shortcutsTab: some View {
+        Form {
+            Section("Global Hotkeys (work in any app)") {
+                ForEach(GlobalHotkeyAction.allCases, id: \.self) { action in
+                    LabeledContent(action.label) {
+                        Text(action.displayShortcut)
+                            .font(.system(.caption, design: .monospaced))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                    }
+                }
+            }
+
+            Section("Application Shortcuts") {
+                shortcutRow("New Script", keys: "⌘N")
+                shortcutRow("Import TXT / Markdown", keys: "⌘I")
+                shortcutRow("Start Prompter", keys: "⌘↩")
+                shortcutRow("Settings", keys: "⌘,")
+                shortcutRow("Quit LensPrompt", keys: "⌘Q")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func shortcutRow(_ title: String, keys: String) -> some View {
+        LabeledContent(title) {
+            Text(keys)
+                .font(.system(.caption, design: .monospaced))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+        }
+    }
+
+    // MARK: - Privacy
+
+    private var privacyTab: some View {
+        Form {
+            Section("Permissions") {
+                LabeledContent("Status") {
+                    Text(permissionState.isGranted ? "Granted" : "Not Granted")
+                        .foregroundStyle(permissionState.isGranted ? .green : .orange)
+                }
+
+                HStack(spacing: 10) {
+                    Button("Request Permissions") {
+                        Task { @MainActor in
+                            permissionState = await SpeechPermissionManager.requestPermissionsIfNeeded()
+                        }
+                    }
+
+                    Button("Open System Settings") {
+                        SpeechPermissionManager.openPrivacySettings(for: permissionState)
+                    }
+                }
+            }
+
+            Section("Local-First Privacy") {
+                Text("Your scripts are stored locally on your Mac with no account or cloud sync. Voice tracking uses Apple's on-device SpeechAnalyzer framework, and microphone capture stops immediately when tracking pauses or stops. Depending on macOS configuration, Apple speech services may download language assets from Apple.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Reading Data") {
+                Button("Reset All Saved Reading Positions", role: .destructive) {
+                    resetAllReadingPositions()
+                }
+                if didResetPositions {
+                    Text("All saved reading positions have been reset to the top.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - About
+
+    private var aboutTab: some View {
+        VStack(spacing: 14) {
+            Spacer()
+
+            Image(systemName: "text.viewfinder")
+                .font(.system(size: 48, weight: .light))
+                .foregroundStyle(.primary)
+                .padding(16)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .accessibilityHidden(true)
+
+            Text("LensPrompt")
+                .font(.title.bold())
+
+            Text("Version 1.0")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Text("A native macOS notch teleprompter designed to make reading a script feel like a natural conversation with the camera.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 380)
+
+            Spacer()
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func resetAllReadingPositions() {
+        let descriptor = FetchDescriptor<Script>()
+        if let scripts = try? modelContext.fetch(descriptor) {
+            for script in scripts {
+                script.savedScrollOffset = 0
+            }
+            try? modelContext.save()
+            didResetPositions = true
+        }
+    }
+}

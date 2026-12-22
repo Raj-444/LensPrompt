@@ -4,16 +4,20 @@ struct NotchOverlayView: View {
     let layout: NotchPanelLayout
     let size: NotchPanelSize
     let prompterMode: PrompterMode
+    let isFocusMode: Bool
     let scriptID: UUID?
     let scriptText: String
+    let preferences: UserPreferences
     let scrollEngine: ManualScrollEngine
     let voiceTrackingEngine: VoiceTrackingEngine
     let onSelectMode: (PrompterMode) -> Void
+    let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
 
     @State private var voiceScrollOffset: CGFloat = 0
     @State private var voiceViewportHeight: CGFloat = 100
     @State private var wordYPositions: [Int: CGFloat] = [:]
+    @State private var isPointerOverPanel = false
 
     static let defaultSampleScript = """
     Welcome to LensPrompt. Keep your eyes right near the camera while you speak naturally and clearly.
@@ -37,37 +41,60 @@ struct NotchOverlayView: View {
         )
 
         VStack(spacing: 0) {
-            ZStack {
-                if prompterMode == .manual {
-                    manualScriptViewport
-                    if case .countdown(let seconds) = scrollEngine.playbackState {
-                        countdownBadge(seconds: seconds)
-                    } else if scrollEngine.playbackState == .playing && scrollEngine.isHoverPaused {
-                        hoverPausedBadge
+            ZStack(alignment: .topTrailing) {
+                ZStack {
+                    if prompterMode == .manual {
+                        manualScriptViewport
+                        if case .countdown(let seconds) = scrollEngine.playbackState {
+                            countdownBadge(seconds: seconds)
+                        } else if scrollEngine.playbackState == .playing && scrollEngine.isHoverPaused && !isFocusMode {
+                            hoverPausedBadge
+                        }
+                    } else {
+                        voiceScriptViewport
                     }
-                } else {
-                    voiceScriptViewport
+                }
+                .scaleEffect(x: preferences.mirrorText ? -1 : 1, y: 1)
+
+                if isFocusMode && isPointerOverPanel {
+                    Button(action: onToggleFocusMode) {
+                        Label("Exit Focus", systemImage: "eye")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.black.opacity(0.75), in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.2), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                    .accessibilityLabel("Exit Focus Mode")
+                    .accessibilityHint("Shows teleprompter controls again")
                 }
             }
             .padding(.top, layout.contentTopInset)
             .padding(.horizontal, 18)
+            .padding(.bottom, isFocusMode ? 12 : 0)
 
-            if prompterMode == .voice, let banner = voiceStatusBanner {
-                banner
-                    .padding(.horizontal, 14)
-                    .padding(.top, 4)
+            if !isFocusMode {
+                if prompterMode == .voice, let banner = voiceStatusBanner {
+                    banner
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                }
+
+                controlBar
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .padding(.bottom, 10)
             }
-
-            controlBar
-                .padding(.horizontal, 12)
-                .padding(.top, 6)
-                .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             ZStack {
-                Color.black
+                Color.black.opacity(preferences.backgroundOpacity)
                 HoverTrackingView { hovering in
+                    isPointerOverPanel = hovering
                     if prompterMode == .manual {
                         scrollEngine.setHovering(hovering)
                     }
@@ -80,6 +107,8 @@ struct NotchOverlayView: View {
                 shape.stroke(.white.opacity(0.14), lineWidth: 1)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("LensPrompt Teleprompter Overlay")
         .onChange(of: voiceTrackingEngine.matchedTokenIndex) { _, newIndex in
             scrollVoiceViewport(toTokenIndex: newIndex)
         }
@@ -92,27 +121,37 @@ struct NotchOverlayView: View {
     // MARK: - Manual Mode Viewport
 
     private var manualScriptViewport: some View {
-        GeometryReader { viewportProxy in
+        let paragraphs = scriptText
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        return GeometryReader { viewportProxy in
             let viewportHeight = viewportProxy.size.height
 
-            Text(scriptText)
-                .id(scriptID)
-                .font(.system(size: size == .compact ? 16 : 19, weight: .medium))
-                .foregroundStyle(.white.opacity(0.94))
-                .lineSpacing(6)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.bottom, max(24, viewportHeight * 0.45))
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                } action: { contentHeight in
-                    scrollEngine.updateContentMetrics(
-                        contentHeight: contentHeight,
-                        viewportHeight: viewportHeight
-                    )
+            VStack(alignment: preferences.textAlignment.horizontalAlignment, spacing: preferences.paragraphSpacing) {
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                    Text(paragraph)
+                        .font(preferences.prompterFont(for: size))
+                        .foregroundStyle(preferences.textColorOption.color.opacity(0.95))
+                        .lineSpacing(preferences.lineSpacing)
+                        .multilineTextAlignment(preferences.textAlignment.swiftUIAlignment)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
                 }
-                .offset(y: -scrollEngine.scrollOffset)
+            }
+            .id(scriptID)
+            .padding(.bottom, max(24, viewportHeight * 0.45))
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { contentHeight in
+                scrollEngine.updateContentMetrics(
+                    contentHeight: contentHeight,
+                    viewportHeight: viewportHeight
+                )
+            }
+            .offset(y: -scrollEngine.scrollOffset)
         }
         .clipped()
         .mask(fadeMask)
@@ -121,32 +160,37 @@ struct NotchOverlayView: View {
     // MARK: - Voice Mode Viewport (Clickable Words + Smooth Scroll to Match)
 
     private var voiceScriptViewport: some View {
-        GeometryReader { viewportProxy in
+        let baseColor = preferences.textColorOption.color
+
+        return GeometryReader { viewportProxy in
             let viewportHeight = viewportProxy.size.height
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: preferences.textAlignment.horizontalAlignment, spacing: preferences.paragraphSpacing) {
                 ForEach(voiceTrackingEngine.displayParagraphs) { paragraph in
-                    WordFlowLayout(horizontalSpacing: 5, verticalSpacing: 6) {
+                    WordFlowLayout(horizontalSpacing: 5, verticalSpacing: preferences.lineSpacing) {
                         ForEach(paragraph.words) { word in
                             let isCurrent = word.tokenIndex == voiceTrackingEngine.matchedTokenIndex
                             let isPast = word.tokenIndex < voiceTrackingEngine.matchedTokenIndex
 
                             Text(word.text)
-                                .font(.system(size: size == .compact ? 16 : 19, weight: isCurrent ? .semibold : .medium))
+                                .font(preferences.prompterFont(for: size))
                                 .foregroundStyle(
-                                    isCurrent ? Color.white :
-                                    isPast ? Color.white.opacity(0.42) : Color.white.opacity(0.94)
+                                    isCurrent ? baseColor :
+                                    (isPast && preferences.dimPreviousText) ? baseColor.opacity(0.40) : baseColor.opacity(0.94)
                                 )
-                                .padding(.horizontal, isCurrent ? 4 : 1)
+                                .padding(.horizontal, (isCurrent && preferences.highlightCurrentWord) ? 4 : 1)
                                 .padding(.vertical, 1)
                                 .background(
-                                    isCurrent ? Color.accentColor.opacity(0.55) : Color.clear,
+                                    (isCurrent && preferences.highlightCurrentWord) ? Color.accentColor.opacity(0.55) : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 )
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     voiceTrackingEngine.correctPosition(toTokenIndex: word.tokenIndex)
                                 }
+                                .accessibilityLabel(word.text)
+                                .accessibilityHint("Click to jump voice tracking to this word")
+                                .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
                                 .background {
                                     GeometryReader { wordProxy in
                                         Color.clear.preference(
@@ -157,10 +201,11 @@ struct NotchOverlayView: View {
                                 }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
                 }
             }
             .coordinateSpace(name: "voiceScriptSpace")
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
             .padding(.bottom, max(40, viewportHeight * 0.55))
             .offset(y: -voiceScrollOffset)
             .animation(.easeOut(duration: 0.28), value: voiceScrollOffset)
@@ -214,6 +259,7 @@ struct NotchOverlayView: View {
                     .padding(.vertical, 3)
                     .background(.white, in: Capsule())
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Open Privacy Settings")
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -297,6 +343,7 @@ struct NotchOverlayView: View {
             .frame(width: 64, height: 64)
             .background(.black.opacity(0.75), in: Circle())
             .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+            .accessibilityLabel("Starting in \(seconds)")
     }
 
     private var hoverPausedBadge: some View {
@@ -328,6 +375,18 @@ struct NotchOverlayView: View {
 
             Spacer(minLength: 4)
 
+            Button(action: onToggleFocusMode) {
+                Image(systemName: "eye.slash")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .frame(width: 24, height: 24)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Focus Mode (\(GlobalHotkeyAction.toggleFocusMode.displayShortcut))")
+            .accessibilityLabel("Enter Focus Mode")
+            .accessibilityHint("Hides prompter controls during recording")
+
             Button(action: onToggleSize) {
                 Image(systemName: size == .compact ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left")
                     .font(.system(size: 11, weight: .semibold))
@@ -337,6 +396,7 @@ struct NotchOverlayView: View {
             }
             .buttonStyle(.plain)
             .help(size == .compact ? "Expand prompter" : "Collapse prompter")
+            .accessibilityLabel(size == .compact ? "Expand prompter" : "Collapse prompter")
         }
     }
 
@@ -358,6 +418,8 @@ struct NotchOverlayView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(mode.label) mode")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(2)
@@ -377,6 +439,7 @@ struct NotchOverlayView: View {
         }
         .buttonStyle(.plain)
         .help("Play / Pause (\(GlobalHotkeyAction.playPause.displayShortcut))")
+        .accessibilityLabel(scrollEngine.isPlayingOrCountingDown ? "Pause scrolling" : "Play scrolling")
 
         Button {
             scrollEngine.restart()
@@ -389,6 +452,7 @@ struct NotchOverlayView: View {
         }
         .buttonStyle(.plain)
         .help("Restart script")
+        .accessibilityLabel("Restart script")
 
         HStack(spacing: 3) {
             ForEach(ScrollSpeedPreset.allCases, id: \.self) { preset in
@@ -407,6 +471,8 @@ struct NotchOverlayView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(preset.label) scroll speed")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
 
@@ -422,11 +488,13 @@ struct NotchOverlayView: View {
                         .background(.white.opacity(0.12), in: Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Decrease scroll speed")
 
                 Text("\(Int(scrollEngine.effectiveSpeed))")
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.88))
                     .frame(minWidth: 22)
+                    .accessibilityLabel("Scroll speed \(Int(scrollEngine.effectiveSpeed)) points per second")
 
                 Button {
                     scrollEngine.increaseSpeed()
@@ -438,6 +506,7 @@ struct NotchOverlayView: View {
                         .background(.white.opacity(0.12), in: Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Increase scroll speed")
             }
         }
     }
@@ -464,6 +533,7 @@ struct NotchOverlayView: View {
         }
         .buttonStyle(.plain)
         .help("Start or stop voice tracking (\(GlobalHotkeyAction.playPause.displayShortcut))")
+        .accessibilityLabel(voiceTrackingEngine.isListening ? "Stop voice tracking" : "Start voice tracking")
 
         Button {
             voiceTrackingEngine.restart()
@@ -476,8 +546,8 @@ struct NotchOverlayView: View {
         }
         .buttonStyle(.plain)
         .help("Restart from beginning")
+        .accessibilityLabel("Restart voice tracking from beginning")
 
-        // Confidence display
         Text("\(voiceTrackingEngine.confidencePercentage)%")
             .font(.system(size: 10, weight: .semibold, design: .monospaced))
             .foregroundStyle(confidenceColor)
@@ -485,8 +555,8 @@ struct NotchOverlayView: View {
             .padding(.vertical, 3)
             .background(.white.opacity(0.08), in: Capsule())
             .help("Voice alignment confidence")
+            .accessibilityLabel("Voice tracking confidence \(voiceTrackingEngine.confidencePercentage) percent")
 
-        // Microphone selection menu
         Menu {
             ForEach(voiceTrackingEngine.availableMicrophones) { device in
                 Button {
@@ -509,6 +579,8 @@ struct NotchOverlayView: View {
         .menuStyle(.borderlessButton)
         .fixedSize()
         .help("Microphone: \(voiceTrackingEngine.selectedMicrophoneName)")
+        .accessibilityLabel("Select microphone")
+        .accessibilityValue(voiceTrackingEngine.selectedMicrophoneName)
     }
 
     private var confidenceColor: Color {

@@ -189,7 +189,9 @@ struct DashboardView: View {
                 } label: {
                     Label("Import", systemImage: "square.and.arrow.down")
                 }
-                .help("Import TXT or Markdown files")
+                .keyboardShortcut("i", modifiers: .command)
+                .help("Import TXT or Markdown files (⌘I)")
+                .accessibilityLabel("Import TXT or Markdown script")
             }
         }
     }
@@ -299,7 +301,10 @@ private struct ScriptSidebarRow: View {
             }
             .buttonStyle(.plain)
             .help(script.isFavorite ? "Unfavorite" : "Favorite")
+            .accessibilityLabel(script.isFavorite ? "Remove from favorites" : "Add to favorites")
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(script.title.isEmpty ? "Untitled Script" : script.title), \(script.wordCount) words, \(script.formattedReadingTime)\(script.isFavorite ? ", favorite" : "")")
     }
 }

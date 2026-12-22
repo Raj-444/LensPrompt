@@ -20,6 +20,7 @@ struct ScriptEditorView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 20)
                 .padding(.bottom, 12)
+                .accessibilityLabel("Script title")
                 .onChange(of: script.title) { _, _ in
                     scheduleAutosave()
                 }
@@ -32,6 +33,7 @@ struct ScriptEditorView: View {
                 .scrollContentBackground(.hidden)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
+                .accessibilityLabel("Script text editor")
                 .onChange(of: script.body) { _, _ in
                     scheduleAutosave()
                 }
@@ -74,7 +76,10 @@ struct ScriptEditorView: View {
                     Label("Start Prompter", systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .help("Open this script in the notch prompter")
+                .keyboardShortcut(.return, modifiers: .command)
+                .help("Open this script in the notch prompter (⌘↩)")
+                .accessibilityLabel("Start Prompter")
+                .accessibilityHint("Opens this script in the floating notch teleprompter")
             }
         }
         .onDisappear {

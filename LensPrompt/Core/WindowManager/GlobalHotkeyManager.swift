@@ -6,6 +6,7 @@ enum GlobalHotkeyAction: UInt32, CaseIterable, Sendable {
     case faster = 2
     case slower = 3
     case toggleVisibility = 4
+    case toggleFocusMode = 5
 
     var keyCode: UInt32 {
         switch self {
@@ -13,6 +14,7 @@ enum GlobalHotkeyAction: UInt32, CaseIterable, Sendable {
         case .faster: UInt32(kVK_UpArrow)
         case .slower: UInt32(kVK_DownArrow)
         case .toggleVisibility: UInt32(kVK_ANSI_P)
+        case .toggleFocusMode: UInt32(kVK_ANSI_F)
         }
     }
 
@@ -26,6 +28,17 @@ enum GlobalHotkeyAction: UInt32, CaseIterable, Sendable {
         case .faster: "⌥⌘↑"
         case .slower: "⌥⌘↓"
         case .toggleVisibility: "⌥⌘P"
+        case .toggleFocusMode: "⌥⌘F"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .playPause: "Play / Pause"
+        case .faster: "Faster Scroll"
+        case .slower: "Slower Scroll"
+        case .toggleVisibility: "Show / Hide Prompter"
+        case .toggleFocusMode: "Toggle Focus Mode"
         }
     }
 }

@@ -4,17 +4,19 @@ import SwiftData
 import SwiftUI
 
 /// Manages the floating notch teleprompter panel lifecycle, display detection,
-/// compact/expanded sizing, manual scrolling, voice tracking, global hotkeys,
-/// and automatic repositioning when display configuration changes.
+/// compact/expanded sizing, Focus Mode, manual scrolling, voice tracking,
+/// global hotkeys, and automatic repositioning when display configuration changes.
 @MainActor
 @Observable
 final class NotchEngine {
+    let preferences: UserPreferences
     let scrollEngine = ManualScrollEngine()
     let voiceTrackingEngine = VoiceTrackingEngine()
 
     private(set) var isVisible = false
-    private(set) var panelSize: NotchPanelSize = .compact
-    private(set) var prompterMode: PrompterMode = .manual
+    private(set) var isFocusMode = false
+    private(set) var panelSize: NotchPanelSize
+    private(set) var prompterMode: PrompterMode
     private(set) var currentGeometry: DisplayNotchGeometry?
     private(set) var currentLayout: NotchPanelLayout?
     private(set) var activeScriptID: UUID?
@@ -28,13 +30,31 @@ final class NotchEngine {
     private var hotkeyManager: GlobalHotkeyManager?
     private var onPersistReadingPosition: ((Double) -> Void)?
 
-    init() {
+    init(preferences: UserPreferences = UserPreferences()) {
+        self.preferences = preferences
+        self.panelSize = preferences.defaultPanelSize
+        self.prompterMode = preferences.defaultReadingMode
+
+        applyPreferences()
         voiceTrackingEngine.loadScript(activeScriptText)
+        voiceTrackingEngine.onMicrophoneSelected = { [weak preferences] device in
+            preferences?.selectedMicrophoneUID = device.uid
+        }
         scrollEngine.onReadingPositionChanged = { [weak self] offset in
             self?.onPersistReadingPosition?(Double(offset))
         }
         startObservingSystemEvents()
         setupGlobalHotkeys()
+    }
+
+    func applyPreferences() {
+        scrollEngine.isCountdownEnabled = preferences.countdownEnabled
+        scrollEngine.selectSpeedPreset(preferences.defaultScrollSpeedPreset)
+        if preferences.defaultScrollSpeedPreset == .custom {
+            scrollEngine.setCustomSpeed(preferences.defaultCustomSpeed)
+        }
+        voiceTrackingEngine.updateAlignmentSensitivity(preferences.recognitionSensitivity)
+        voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
     }
 
     func setPrompterMode(_ mode: PrompterMode) {
@@ -56,6 +76,16 @@ final class NotchEngine {
         refreshOverlayContent()
     }
 
+    func setFocusMode(_ enabled: Bool) {
+        guard isFocusMode != enabled else { return }
+        isFocusMode = enabled
+        refreshOverlayContent()
+    }
+
+    func toggleFocusMode() {
+        setFocusMode(!isFocusMode)
+    }
+
     func startPrompter(for script: Script, in context: ModelContext) {
         persistCurrentReadingPosition()
         ScriptStorageService.markOpened(script, in: context)
@@ -69,6 +99,7 @@ final class NotchEngine {
             ScriptStorageService.saveReadingPosition(offset, for: script, in: context)
         }
 
+        scrollEngine.isCountdownEnabled = preferences.countdownEnabled
         scrollEngine.prepareForScript(restoringOffset: CGFloat(script.savedScrollOffset))
         voiceTrackingEngine.loadScript(activeScriptText)
         show()
@@ -191,12 +222,17 @@ final class NotchEngine {
             layout: layout,
             size: panelSize,
             prompterMode: prompterMode,
+            isFocusMode: isFocusMode,
             scriptID: activeScriptID,
             scriptText: activeScriptText,
+            preferences: preferences,
             scrollEngine: scrollEngine,
             voiceTrackingEngine: voiceTrackingEngine,
             onSelectMode: { [weak self] mode in
                 self?.setPrompterMode(mode)
+            },
+            onToggleFocusMode: { [weak self] in
+                self?.toggleFocusMode()
             },
             onToggleSize: { [weak self] in
                 self?.toggleSize(animated: true)
@@ -227,6 +263,11 @@ final class NotchEngine {
             scrollEngine.decreaseSpeed()
         case .toggleVisibility:
             toggleVisibility()
+        case .toggleFocusMode:
+            if !isVisible {
+                show()
+            }
+            toggleFocusMode()
         }
     }
 
