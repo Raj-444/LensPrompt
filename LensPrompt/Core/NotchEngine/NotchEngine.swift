@@ -10,6 +10,8 @@ import SwiftUI
 @Observable
 final class NotchEngine {
     let preferences: UserPreferences
+    let eventCoordinator = EventCoordinator()
+    let moduleRegistry: ModuleRegistry
     let scrollEngine = ManualScrollEngine()
     let voiceTrackingEngine = VoiceTrackingEngine()
     let handGestureEngine = HandGestureEngine()
@@ -36,8 +38,14 @@ final class NotchEngine {
 
     init(preferences: UserPreferences = UserPreferences()) {
         self.preferences = preferences
+        self.moduleRegistry = ModuleRegistry(eventCoordinator: eventCoordinator)
         self.panelSize = preferences.defaultPanelSize
         self.prompterMode = preferences.defaultReadingMode
+
+        moduleRegistry.register(handGestureEngine)
+        moduleRegistry.register(musicEngine)
+        moduleRegistry.register(productivityEngine)
+        moduleRegistry.register(fileShelfEngine)
 
         applyPreferences()
         voiceTrackingEngine.loadScript(activeScriptText)
@@ -62,34 +70,33 @@ final class NotchEngine {
         }
         voiceTrackingEngine.updateAlignmentSensitivity(preferences.recognitionSensitivity)
         voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
-        handGestureEngine.setEnabled(preferences.handGesturesEnabled)
-        musicEngine.setEnabled(preferences.musicModuleEnabled)
-        productivityEngine.setEnabled(preferences.productivityModuleEnabled)
+        moduleRegistry.setEnabled(preferences.handGesturesEnabled, for: .handGestures)
+        moduleRegistry.setEnabled(preferences.musicModuleEnabled, for: .music)
+        moduleRegistry.setEnabled(preferences.productivityModuleEnabled, for: .productivity)
+        moduleRegistry.setEnabled(preferences.fileShelfEnabled, for: .fileShelf)
     }
 
     func setHandGesturesEnabled(_ enabled: Bool) {
         preferences.handGesturesEnabled = enabled
-        handGestureEngine.setEnabled(enabled)
+        moduleRegistry.setEnabled(enabled, for: .handGestures)
         reposition(animated: true)
     }
 
     func setMusicModuleEnabled(_ enabled: Bool) {
         preferences.musicModuleEnabled = enabled
-        musicEngine.setEnabled(enabled)
+        moduleRegistry.setEnabled(enabled, for: .music)
         reposition(animated: true)
     }
 
     func setProductivityModuleEnabled(_ enabled: Bool) {
         preferences.productivityModuleEnabled = enabled
-        productivityEngine.setEnabled(enabled)
+        moduleRegistry.setEnabled(enabled, for: .productivity)
         reposition(animated: true)
     }
 
     func setFileShelfEnabled(_ enabled: Bool) {
         preferences.fileShelfEnabled = enabled
-        if !enabled {
-            fileShelfEngine.clear()
-        }
+        moduleRegistry.setEnabled(enabled, for: .fileShelf)
         reposition(animated: true)
     }
 
@@ -115,7 +122,8 @@ final class NotchEngine {
     func setFocusMode(_ enabled: Bool) {
         guard isFocusMode != enabled else { return }
         isFocusMode = enabled
-        refreshOverlayContent()
+        moduleRegistry.handleFocusModeChanged(enabled)
+        reposition(animated: true)
     }
 
     func toggleFocusMode() {
@@ -199,6 +207,7 @@ final class NotchEngine {
         handGestureEngine.setPrompterVisible(true)
         musicEngine.setPrompterVisible(true)
         productivityEngine.setPrompterVisible(true)
+        eventCoordinator.post(.prompterVisibilityChanged(true))
     }
 
     func hide() {
@@ -209,6 +218,7 @@ final class NotchEngine {
         handGestureEngine.setPrompterVisible(false)
         musicEngine.setPrompterVisible(false)
         productivityEngine.setPrompterVisible(false)
+        eventCoordinator.post(.prompterVisibilityChanged(false))
         panel?.orderOut(nil)
         isVisible = false
     }
@@ -248,15 +258,8 @@ final class NotchEngine {
     }
 
     private var activeModuleExtraHeight: CGFloat {
-        guard !isFocusMode else { return 0 }
-        let isReading = scrollEngine.isPlayingOrCountingDown || voiceTrackingEngine.isListening
-        guard !isReading else { return 0 }
-
-        var extra: CGFloat = 0
-        if preferences.musicModuleEnabled { extra += 42 }
-        if preferences.productivityModuleEnabled { extra += 38 }
-        if preferences.fileShelfEnabled { extra += 38 }
-        return extra
+        // Single-active-widget rule: only ONE visual module strip displays in the notch at a time.
+        moduleRegistry.activeNotchWidget != nil ? 44 : 0
     }
 
     private func persistCurrentReadingPosition() {
@@ -288,6 +291,7 @@ final class NotchEngine {
             scriptID: activeScriptID,
             scriptText: activeScriptText,
             preferences: preferences,
+            moduleRegistry: moduleRegistry,
             scrollEngine: scrollEngine,
             voiceTrackingEngine: voiceTrackingEngine,
             handGestureEngine: handGestureEngine,
@@ -306,7 +310,8 @@ final class NotchEngine {
             onClose: { [weak self] in
                 self?.hide()
             },
-            onReadingStateChanged: { [weak self] in
+            onReadingStateChanged: { [weak self] isReading in
+                self?.moduleRegistry.handleRecordingStateChanged(isRecording: isReading)
                 self?.reposition(animated: true)
             }
         )
@@ -344,6 +349,7 @@ final class NotchEngine {
     }
 
     private func handleHandGesture(_ action: HandGestureAction) {
+        eventCoordinator.post(.gestureDetected(action))
         switch action {
         case .playPause:
             if prompterMode == .voice {
@@ -377,6 +383,7 @@ final class NotchEngine {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
+                self?.eventCoordinator.post(.displayChanged)
                 self?.reposition(animated: false)
             }
         }
@@ -389,9 +396,7 @@ final class NotchEngine {
             Task { @MainActor [weak self] in
                 self?.persistCurrentReadingPosition()
                 self?.voiceTrackingEngine.stopTracking()
-                self?.handGestureEngine.stopCamera()
-                self?.musicEngine.stopPolling()
-                self?.productivityEngine.stopAll()
+                self?.moduleRegistry.stopAllModules()
             }
         }
     }

@@ -25,7 +25,16 @@ enum ProductivityItemKind: String, CaseIterable, Equatable, Sendable {
 /// read-only EventKit next-meeting countdown, displaying strictly one compact item at a time.
 @MainActor
 @Observable
-final class ProductivityEngine {
+final class ProductivityEngine: LensPromptModule {
+    var moduleID: ModuleIdentifier { .productivity }
+
+    func setModuleEnabled(_ enabled: Bool) {
+        setEnabled(enabled)
+    }
+
+    func stopModuleWork() {
+        stopAll()
+    }
     let pomodoro: PomodoroTimer
 
     private(set) var activeItem: ProductivityItemKind = .pomodoro

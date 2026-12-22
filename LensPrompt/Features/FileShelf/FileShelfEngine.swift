@@ -20,7 +20,18 @@ struct FileShelfItem: Identifiable, Equatable, Sendable {
 /// Holds in-memory URL references to dropped files only — never moves, copies, or deletes originals.
 @MainActor
 @Observable
-final class FileShelfEngine {
+final class FileShelfEngine: LensPromptModule {
+    var moduleID: ModuleIdentifier { .fileShelf }
+
+    func setModuleEnabled(_ enabled: Bool) {
+        if !enabled {
+            clear()
+        }
+    }
+
+    func stopModuleWork() {
+        // File Shelf holds passive references only and uses zero background CPU.
+    }
     private(set) var items: [FileShelfItem] = []
 
     var isEmpty: Bool {

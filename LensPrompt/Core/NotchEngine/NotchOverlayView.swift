@@ -2,6 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct NotchOverlayView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let layout: NotchPanelLayout
     let size: NotchPanelSize
     let prompterMode: PrompterMode
@@ -9,6 +11,7 @@ struct NotchOverlayView: View {
     let scriptID: UUID?
     let scriptText: String
     let preferences: UserPreferences
+    let moduleRegistry: ModuleRegistry
     let scrollEngine: ManualScrollEngine
     let voiceTrackingEngine: VoiceTrackingEngine
     let handGestureEngine: HandGestureEngine
@@ -19,7 +22,7 @@ struct NotchOverlayView: View {
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
     let onClose: () -> Void
-    let onReadingStateChanged: () -> Void
+    let onReadingStateChanged: (Bool) -> Void
 
     @State private var voiceScrollOffset: CGFloat = 0
     @State private var voiceViewportHeight: CGFloat = 100
@@ -105,20 +108,8 @@ struct NotchOverlayView: View {
                             .padding(.top, 4)
                     }
 
-                    if preferences.musicModuleEnabled && !isPrompterActivelyReading {
-                        musicNotchStrip
-                            .padding(.horizontal, 14)
-                            .padding(.top, 4)
-                    }
-
-                    if preferences.productivityModuleEnabled && !isPrompterActivelyReading {
-                        productivityNotchStrip
-                            .padding(.horizontal, 14)
-                            .padding(.top, 4)
-                    }
-
-                    if preferences.fileShelfEnabled && !isPrompterActivelyReading {
-                        fileShelfStrip
+                    if let activeWidget = moduleRegistry.activeNotchWidget {
+                        activeNotchWidgetRow(activeWidget)
                             .padding(.horizontal, 14)
                             .padding(.top, 4)
                     }
@@ -181,7 +172,45 @@ struct NotchOverlayView: View {
         .onChange(of: isPrompterActivelyReading) { _, isReading in
             musicEngine.setPrompterReading(isReading)
             productivityEngine.setPrompterReading(isReading)
-            onReadingStateChanged()
+            onReadingStateChanged(isReading)
+        }
+    }
+
+    private func activeNotchWidgetRow(_ activeWidget: ModuleIdentifier) -> some View {
+        HStack(spacing: 6) {
+            if moduleRegistry.enabledNotchWidgets.count > 1 {
+                HStack(spacing: 2) {
+                    ForEach(moduleRegistry.enabledNotchWidgets) { widget in
+                        let isSelected = widget == activeWidget
+                        Button {
+                            moduleRegistry.selectActiveNotchWidget(widget)
+                        } label: {
+                            Image(systemName: widget.systemImage)
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(isSelected ? .black : .white.opacity(0.75))
+                                .frame(width: 20, height: 20)
+                                .background(isSelected ? Color.white : Color.clear, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(widget.displayName)
+                        .accessibilityLabel(widget.displayName)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .padding(2)
+                .glassEffect(.regular, in: Capsule())
+            }
+
+            switch activeWidget {
+            case .music:
+                musicNotchStrip
+            case .productivity:
+                productivityNotchStrip
+            case .fileShelf:
+                fileShelfStrip
+            case .handGestures:
+                EmptyView()
+            }
         }
     }
 
@@ -193,7 +222,9 @@ struct NotchOverlayView: View {
             Self.loadFileURL(from: provider) { url in
                 guard let url else { return }
                 Task { @MainActor in
-                    fileShelfEngine.addFiles([url])
+                    if fileShelfEngine.addFiles([url]) > 0 {
+                        moduleRegistry.handleFilesDropped([url])
+                    }
                 }
             }
         }
@@ -313,7 +344,7 @@ struct NotchOverlayView: View {
             .frame(maxWidth: .infinity, alignment: preferences.textAlignment.frameAlignment)
             .padding(.bottom, max(40, viewportHeight * 0.55))
             .offset(y: -voiceScrollOffset)
-            .animation(.easeOut(duration: 0.28), value: voiceScrollOffset)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: voiceScrollOffset)
             .onPreferenceChange(WordYPositionsPreferenceKey.self) { positions in
                 guard wordYPositions != positions else { return }
                 wordYPositions = positions

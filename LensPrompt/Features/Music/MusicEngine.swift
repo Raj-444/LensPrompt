@@ -6,7 +6,16 @@ import Observation
 /// Uses zero CPU and sends zero Apple Events while disabled, hidden, or while the prompter is actively reading.
 @MainActor
 @Observable
-final class MusicEngine {
+final class MusicEngine: LensPromptModule {
+    var moduleID: ModuleIdentifier { .music }
+
+    func setModuleEnabled(_ enabled: Bool) {
+        setEnabled(enabled)
+    }
+
+    func stopModuleWork() {
+        stopPolling()
+    }
     private(set) var state: MusicModuleState = .disabled
 
     private let client: any MusicPlayerControlling

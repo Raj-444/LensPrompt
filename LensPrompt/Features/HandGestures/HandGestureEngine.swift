@@ -30,7 +30,16 @@ enum CameraPermissionState: Equatable, Sendable {
 /// Runs the camera only while both enabled and the prompter overlay is visible.
 @MainActor
 @Observable
-final class HandGestureEngine {
+final class HandGestureEngine: LensPromptModule {
+    var moduleID: ModuleIdentifier { .handGestures }
+
+    func setModuleEnabled(_ enabled: Bool) {
+        setEnabled(enabled)
+    }
+
+    func stopModuleWork() {
+        stopCamera()
+    }
     private(set) var isCameraActive = false
     private(set) var permissionState: CameraPermissionState = .unknown
     private(set) var lastTriggeredGesture: HandGestureAction?
