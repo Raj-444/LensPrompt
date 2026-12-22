@@ -25,6 +25,11 @@ struct LensPromptApp: App {
         WindowGroup("LensPrompt", id: "main") {
             DashboardView(notchEngine: notchEngine)
                 .preferredColorScheme(preferences.appTheme.colorScheme)
+                .onAppear {
+                    if let logo = NSImage(named: "LensPromptLogo") {
+                        NSApp.applicationIconImage = logo
+                    }
+                }
                 .sheet(isPresented: Binding(
                     get: { !preferences.hasCompletedOnboarding },
                     set: { isPresented in
