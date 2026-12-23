@@ -411,7 +411,7 @@ struct NotchOverlayView: View {
             .offset(y: -scrollEngine.scrollOffset)
         }
         .clipped()
-        .contentShape(Rectangle())
+        .allowsHitTesting(false)
         .mask(fadeMask)
     }
 

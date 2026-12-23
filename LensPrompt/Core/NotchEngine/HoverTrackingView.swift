@@ -23,6 +23,10 @@ struct HoverTrackingView: NSViewRepresentable {
             true
         }
 
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+        }
+
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             if let existing = trackingArea {

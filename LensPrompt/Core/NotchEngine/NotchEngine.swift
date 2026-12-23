@@ -361,11 +361,11 @@ final class NotchEngine {
         let dy = currentTopCenter.y - notchTopCenter.y
         let distance = hypot(dx, dy)
 
-        if distance <= 22 && layout.isAttachedToNotch {
+        if distance <= 22 && layout.isAttachedToNotch && NSEvent.pressedMouseButtons == 0 {
             if isDetachedFromNotch {
                 snapToNotch(animated: true)
             }
-        } else {
+        } else if distance > 22 {
             customTopCenter = currentTopCenter
             if !isDetachedFromNotch {
                 isDetachedFromNotch = true
