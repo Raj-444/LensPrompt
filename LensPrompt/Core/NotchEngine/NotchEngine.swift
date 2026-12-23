@@ -24,6 +24,7 @@ final class NotchEngine {
 
     private(set) var isVisible = false
     private(set) var isFocusMode = false
+    private(set) var isDetachedFromNotch = false
     private(set) var panelSize: NotchPanelSize
     private(set) var prompterMode: PrompterMode
     private(set) var currentGeometry: DisplayNotchGeometry?
@@ -36,6 +37,9 @@ final class NotchEngine {
     private var hostingView: NSHostingView<NotchOverlayView>?
     private var screenParametersObserver: NSObjectProtocol?
     private var willTerminateObserver: NSObjectProtocol?
+    private var panelDidMoveObserver: NSObjectProtocol?
+    private var customTopCenter: NSPoint?
+    private var isProgrammaticallyMoving = false
     private var hotkeyManager: GlobalHotkeyManager?
     private var onPersistReadingPosition: ((Double) -> Void)?
 
@@ -225,6 +229,7 @@ final class NotchEngine {
 
             self.panel = newPanel
             self.hostingView = hosting
+            observePanelMovement(newPanel)
         } else {
             updatePanel(layout: layout, animated: false)
         }
@@ -273,6 +278,12 @@ final class NotchEngine {
         setSize(panelSize.toggled, animated: animated)
     }
 
+    func snapToNotch(animated: Bool = true) {
+        isDetachedFromNotch = false
+        customTopCenter = nil
+        reposition(animated: animated)
+    }
+
     func reposition(animated: Bool = false) {
         guard let screen = targetScreen() else { return }
 
@@ -310,8 +321,57 @@ final class NotchEngine {
     }
 
     private func updatePanel(layout: NotchPanelLayout, animated: Bool) {
+        let targetFrame: NSRect
+        if isDetachedFromNotch, let topCenter = customTopCenter {
+            let size = layout.frame.size
+            let originX = topCenter.x - size.width / 2
+            let originY = topCenter.y - size.height
+            targetFrame = NSRect(x: originX, y: originY, width: size.width, height: size.height)
+        } else {
+            targetFrame = layout.frame
+        }
+
         hostingView?.rootView = makeOverlayView(layout: layout)
-        panel?.setFrame(layout.frame, display: true, animate: animated)
+        isProgrammaticallyMoving = true
+        panel?.setFrame(targetFrame, display: true, animate: animated)
+        isProgrammaticallyMoving = false
+    }
+
+    private func observePanelMovement(_ panel: NotchPanel) {
+        if let panelDidMoveObserver {
+            NotificationCenter.default.removeObserver(panelDidMoveObserver)
+        }
+        panelDidMoveObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handlePanelDidMove()
+            }
+        }
+    }
+
+    private func handlePanelDidMove() {
+        guard !isProgrammaticallyMoving, let panel, let layout = currentLayout else { return }
+
+        let currentTopCenter = NSPoint(x: panel.frame.midX, y: panel.frame.maxY)
+        let notchTopCenter = NSPoint(x: layout.frame.midX, y: layout.frame.maxY)
+        let dx = currentTopCenter.x - notchTopCenter.x
+        let dy = currentTopCenter.y - notchTopCenter.y
+        let distance = hypot(dx, dy)
+
+        if distance <= 22 && layout.isAttachedToNotch {
+            if isDetachedFromNotch {
+                snapToNotch(animated: true)
+            }
+        } else {
+            customTopCenter = currentTopCenter
+            if !isDetachedFromNotch {
+                isDetachedFromNotch = true
+                refreshOverlayContent()
+            }
+        }
     }
 
     private func makeOverlayView(layout: NotchPanelLayout) -> NotchOverlayView {
@@ -320,6 +380,7 @@ final class NotchEngine {
             size: panelSize,
             prompterMode: prompterMode,
             isFocusMode: isFocusMode,
+            isDetachedFromNotch: isDetachedFromNotch,
             scriptID: activeScriptID,
             scriptText: activeScriptText,
             preferences: preferences,
@@ -341,6 +402,9 @@ final class NotchEngine {
             },
             onToggleSize: { [weak self] in
                 self?.toggleSize(animated: true)
+            },
+            onSnapToNotch: { [weak self] in
+                self?.snapToNotch(animated: true)
             },
             onClose: { [weak self] in
                 self?.hide()

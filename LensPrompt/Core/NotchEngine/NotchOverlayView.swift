@@ -8,6 +8,7 @@ struct NotchOverlayView: View {
     let size: NotchPanelSize
     let prompterMode: PrompterMode
     let isFocusMode: Bool
+    let isDetachedFromNotch: Bool
     let scriptID: UUID?
     let scriptText: String
     let preferences: UserPreferences
@@ -24,6 +25,7 @@ struct NotchOverlayView: View {
     let onSelectMode: (PrompterMode) -> Void
     let onToggleFocusMode: () -> Void
     let onToggleSize: () -> Void
+    let onSnapToNotch: () -> Void
     let onClose: () -> Void
     let onReadingStateChanged: (Bool) -> Void
 
@@ -46,20 +48,26 @@ struct NotchOverlayView: View {
     In Voice mode, click any word to jump directly to that spot if you skip around or want to re-read a sentence.
     """
 
+    private var isVisuallyAttachedToNotch: Bool {
+        layout.isAttachedToNotch && !isDetachedFromNotch
+    }
+
+    private var isHoverPausedInManualMode: Bool {
+        prompterMode == .manual && scrollEngine.playbackState == .playing && scrollEngine.isHoverPaused
+    }
+
     var body: some View {
         let shape = NotchContainerShape(
-            isAttachedToNotch: layout.isAttachedToNotch,
+            isAttachedToNotch: isVisuallyAttachedToNotch,
             bottomRadius: layout.bottomCornerRadius,
             topRadius: layout.topCornerRadius,
-            earRadius: layout.isAttachedToNotch ? 12 : 0
+            earRadius: isVisuallyAttachedToNotch ? 12 : 0
         )
 
         VStack(spacing: 0) {
-            if layout.isAttachedToNotch {
-                notchWingsHeader
-                    .frame(height: layout.notchHeight)
-                    .padding(.horizontal, 18)
-            }
+            notchWingsHeader
+                .frame(height: isVisuallyAttachedToNotch ? layout.notchHeight : 28)
+                .padding(.horizontal, isVisuallyAttachedToNotch ? 18 : 14)
 
             ZStack(alignment: .topTrailing) {
                 ZStack {
@@ -67,8 +75,6 @@ struct NotchOverlayView: View {
                         manualScriptViewport
                         if case .countdown(let seconds) = scrollEngine.playbackState {
                             countdownBadge(seconds: seconds)
-                        } else if scrollEngine.playbackState == .playing && scrollEngine.isHoverPaused && !isFocusMode {
-                            hoverPausedBadge
                         }
                     } else {
                         voiceScriptViewport
@@ -91,7 +97,7 @@ struct NotchOverlayView: View {
                     .accessibilityHint("Shows teleprompter controls again")
                 }
             }
-            .padding(.top, layout.isAttachedToNotch ? 8 : layout.contentTopInset)
+            .padding(.top, isVisuallyAttachedToNotch ? 8 : 6)
             .padding(.horizontal, 22)
             .padding(.bottom, isFocusMode ? 12 : 0)
 
@@ -138,7 +144,7 @@ struct NotchOverlayView: View {
         .overlay {
             if isFileDropTargeted && preferences.fileShelfEnabled && !isPrompterActivelyReading {
                 shape.stroke(Color.accentColor.opacity(0.9), lineWidth: 2)
-            } else if !layout.isAttachedToNotch {
+            } else if !isVisuallyAttachedToNotch {
                 shape.stroke(
                     LinearGradient(
                         colors: [.white.opacity(0.24), .white.opacity(0.08)],
@@ -272,13 +278,22 @@ struct NotchOverlayView: View {
 
     private var notchWingsHeader: some View {
         HStack(spacing: 0) {
-            // Left wing (beside camera)
+            // Left wing (beside camera, or left side when floating)
             HStack(spacing: 6) {
                 Circle()
-                    .fill(isPrompterActivelyReading ? Color.green : Color.accentColor.opacity(0.85))
+                    .fill(
+                        isHoverPausedInManualMode
+                        ? Color.orange
+                        : (isPrompterActivelyReading ? Color.green : Color.accentColor.opacity(0.85))
+                    )
                     .frame(width: 6, height: 6)
 
-                if let gesture = handGestureEngine.lastTriggeredGesture {
+                if isHoverPausedInManualMode {
+                    Text("Paused on hover")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                } else if let gesture = handGestureEngine.lastTriggeredGesture {
                     Text(gesture.feedbackLabel)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.white)
@@ -296,15 +311,35 @@ struct NotchOverlayView: View {
             }
             .frame(maxWidth: .infinity)
 
-            // Hardware camera safe zone (pure black, never obscured)
-            Spacer()
-                .frame(width: layout.notchWidth + 12)
+            if isVisuallyAttachedToNotch {
+                // Hardware camera safe zone (pure black, never obscured)
+                Spacer()
+                    .frame(width: layout.notchWidth + 12)
+            } else {
+                // Subtle center drag grabber when floating freely on screen
+                Capsule()
+                    .fill(.white.opacity(0.24))
+                    .frame(width: 34, height: 3.5)
+                    .help("Drag anywhere to move LensPrompt")
+            }
 
-            // Right wing (beside camera): Focus, Expand, Close
+            // Right wing (beside camera): Snap-to-Notch (when detached), Focus, Expand, Close
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
 
                 if !isFocusMode || isPointerOverPanel {
+                    if isDetachedFromNotch && layout.isAttachedToNotch {
+                        Button(action: onSnapToNotch) {
+                            Image(systemName: "arrow.up.to.line")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 20, height: 20)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Snap back to MacBook notch")
+                        .accessibilityLabel("Snap back to MacBook notch")
+                    }
+
                     Button(action: onToggleFocusMode) {
                         Image(systemName: isFocusMode ? "eye" : "eye.slash")
                             .font(.system(size: 10, weight: .semibold))
@@ -569,21 +604,6 @@ struct NotchOverlayView: View {
             .background(.black.opacity(0.75), in: Circle())
             .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
             .accessibilityLabel("Starting in \(seconds)")
-    }
-
-    private var hoverPausedBadge: some View {
-        VStack {
-            Text("Paused on hover")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(.black.opacity(0.78), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
-            Spacer()
-        }
-        .padding(.top, 4)
-        .allowsHitTesting(false)
     }
 
     // MARK: - Bottom Control Bar (Clean macOS 26 Liquid Glass)

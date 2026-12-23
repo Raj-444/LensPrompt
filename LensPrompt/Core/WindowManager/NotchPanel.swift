@@ -30,8 +30,8 @@ final class NotchPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        isMovable = false
-        isMovableByWindowBackground = false
+        isMovable = true
+        isMovableByWindowBackground = true
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         animationBehavior = .none

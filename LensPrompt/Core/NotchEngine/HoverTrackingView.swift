@@ -19,6 +19,10 @@ struct HoverTrackingView: NSViewRepresentable {
         var onHoverChanged: ((Bool) -> Void)?
         private var trackingArea: NSTrackingArea?
 
+        override var mouseDownCanMoveWindow: Bool {
+            true
+        }
+
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             if let existing = trackingArea {
