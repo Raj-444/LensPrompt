@@ -427,8 +427,8 @@ struct NotchOverlayView: View {
                 ForEach(voiceTrackingEngine.displayParagraphs) { paragraph in
                     WordFlowLayout(horizontalSpacing: 5, verticalSpacing: preferences.lineSpacing) {
                         ForEach(paragraph.words) { word in
-                            let isCurrent = word.tokenIndex == voiceTrackingEngine.matchedTokenIndex
-                            let isPast = word.tokenIndex < voiceTrackingEngine.matchedTokenIndex
+                            let isCurrent = word.tokenRange.contains(voiceTrackingEngine.matchedTokenIndex)
+                            let isPast = word.tokenRange.upperBound < voiceTrackingEngine.matchedTokenIndex
 
                             Text(word.text)
                                 .font(preferences.prompterFont(for: size))
@@ -576,6 +576,25 @@ struct NotchOverlayView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            )
+        }
+
+        if voiceTrackingEngine.isListening, !voiceTrackingEngine.latestTranscriptSnippet.isEmpty {
+            return AnyView(
+                HStack(spacing: 6) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.green)
+                    Text(voiceTrackingEngine.latestTranscriptSnippet)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.white.opacity(0.06), in: Capsule())
             )
         }
 

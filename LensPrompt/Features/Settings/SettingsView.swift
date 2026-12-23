@@ -301,6 +301,19 @@ struct SettingsView: View {
             }
 
             Section("Speech Recognition") {
+                Picker("Speech engine", selection: $preferences.speechBackend) {
+                    ForEach(SpeechBackend.allCases) { backend in
+                        Text(backend.label).tag(backend)
+                    }
+                }
+                .onChange(of: preferences.speechBackend) { _, newBackend in
+                    notchEngine.voiceTrackingEngine.setSpeechBackend(newBackend)
+                }
+
+                Text(preferences.speechBackend.description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 LabeledContent("Language", value: "English (US) — On-device")
                 LabeledContent("Model status", value: notchEngine.voiceTrackingEngine.modelStatus.label)
 

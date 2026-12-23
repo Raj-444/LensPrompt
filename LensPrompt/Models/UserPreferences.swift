@@ -176,6 +176,7 @@ final class UserPreferences {
 
         static let selectedMicrophoneUID = "lensprompt.selectedMicrophoneUID"
         static let recognitionSensitivity = "lensprompt.recognitionSensitivity"
+        static let speechBackend = "lensprompt.speechBackend"
         static let handGesturesEnabled = "lensprompt.handGesturesEnabled"
         static let musicModuleEnabled = "lensprompt.musicModuleEnabled"
         static let productivityModuleEnabled = "lensprompt.productivityModuleEnabled"
@@ -280,6 +281,10 @@ final class UserPreferences {
         didSet { defaults.set(min(max(recognitionSensitivity, 0.35), 0.70), forKey: Keys.recognitionSensitivity) }
     }
 
+    var speechBackend: SpeechBackend {
+        didSet { defaults.set(speechBackend.rawValue, forKey: Keys.speechBackend) }
+    }
+
     /// Optional Hand Gestures module (off by default per PRD addendum).
     var handGesturesEnabled: Bool {
         didSet { defaults.set(handGesturesEnabled, forKey: Keys.handGesturesEnabled) }
@@ -381,6 +386,8 @@ final class UserPreferences {
         self.selectedMicrophoneUID = defaults.string(forKey: Keys.selectedMicrophoneUID)
         let storedSensitivity = defaults.object(forKey: Keys.recognitionSensitivity) as? Double
         self.recognitionSensitivity = min(max(storedSensitivity ?? 0.50, 0.35), 0.70)
+        self.speechBackend = defaults.string(forKey: Keys.speechBackend)
+            .flatMap(SpeechBackend.init(rawValue:)) ?? .siriDictation
         self.handGesturesEnabled = defaults.bool(forKey: Keys.handGesturesEnabled)
         self.musicModuleEnabled = defaults.bool(forKey: Keys.musicModuleEnabled)
         self.productivityModuleEnabled = defaults.bool(forKey: Keys.productivityModuleEnabled)

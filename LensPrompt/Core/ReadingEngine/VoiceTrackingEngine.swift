@@ -5,8 +5,10 @@ import Observation
 struct DisplayScriptWord: Identifiable, Equatable, Sendable {
     let id: Int
     let text: String
-    /// Token index in `TextAlignmentService.scriptTokens` that this display word maps to.
+    /// First token index in `TextAlignmentService.scriptTokens` that this display word maps to.
     let tokenIndex: Int
+    /// Full inclusive token range covered by this display word (handles hyphenated/em-dash words like "launch—not").
+    let tokenRange: ClosedRange<Int>
 }
 
 struct DisplayScriptParagraph: Identifiable, Equatable, Sendable {
@@ -41,9 +43,11 @@ final class VoiceTrackingEngine {
     private(set) var latestTranscriptSnippet = ""
     private(set) var errorMessage: String?
     private(set) var displayParagraphs: [DisplayScriptParagraph] = []
+    private(set) var speechBackend: SpeechBackend = .siriDictation
 
     private var alignmentService = TextAlignmentService(script: "")
     private var alignmentConfiguration = TextAlignmentConfiguration.default
+    private var scriptContextualStrings: [String] = []
     private let speechEngine = SpeechEngine()
     private var trackingTask: Task<Void, Never>?
 
@@ -73,9 +77,20 @@ final class VoiceTrackingEngine {
     func loadScript(_ text: String) {
         alignmentService = TextAlignmentService(script: text, configuration: alignmentConfiguration)
         displayParagraphs = Self.buildDisplayParagraphs(from: text)
+        scriptContextualStrings = Self.extractContextualStrings(from: text)
         matchedTokenIndex = 0
         confidence = 0
         latestTranscriptSnippet = ""
+    }
+
+    func setSpeechBackend(_ backend: SpeechBackend) {
+        guard speechBackend != backend else { return }
+        speechBackend = backend
+        checkModelStatus()
+        if isListening {
+            stopTracking()
+            startTracking()
+        }
     }
 
     func updateAlignmentSensitivity(_ minConfidence: Double) {
@@ -117,9 +132,10 @@ final class VoiceTrackingEngine {
     }
 
     func checkModelStatus() {
+        let backend = speechBackend
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.modelStatus = await self.speechEngine.checkModelStatus()
+            self.modelStatus = await self.speechEngine.checkModelStatus(backend: backend)
         }
     }
 
@@ -150,6 +166,8 @@ final class VoiceTrackingEngine {
             self.isListening = true
             await self.speechEngine.start(
                 deviceID: self.selectedMicrophoneID,
+                backend: self.speechBackend,
+                contextualStrings: self.scriptContextualStrings,
                 onModelStatusChange: { [weak self] status in
                     self?.modelStatus = status
                 },
@@ -243,11 +261,13 @@ final class VoiceTrackingEngine {
             for rawWord in rawWords {
                 let normalizedCount = TextNormalizer.tokenize(rawWord).count
                 let mappedTokenIndex = runningTokenIndex
+                let endTokenIndex = max(mappedTokenIndex, runningTokenIndex + max(1, normalizedCount) - 1)
                 displayWords.append(
                     DisplayScriptWord(
                         id: wordID,
                         text: rawWord,
-                        tokenIndex: mappedTokenIndex
+                        tokenIndex: mappedTokenIndex,
+                        tokenRange: mappedTokenIndex...endTokenIndex
                     )
                 )
                 wordID += 1
@@ -260,5 +280,32 @@ final class VoiceTrackingEngine {
         }
 
         return paragraphs
+    }
+
+    /// Extracts up to 90 unique domain words & acronyms from the script so Siri's
+    /// on-device speech recognizer boosts accuracy for technical terms (e.g. "SaaS", "MVPs").
+    static func extractContextualStrings(from text: String) -> [String] {
+        let rawWords = text.split { $0.isWhitespace || $0 == "—" || $0 == "–" || $0 == "/" }
+        var prioritized: [String] = []
+        var secondary: [String] = []
+        var seen: Set<String> = []
+
+        for sub in rawWords {
+            let cleaned = sub.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+            guard cleaned.count >= 2 else { continue }
+            let key = cleaned.lowercased()
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+
+            let hasUpperInside = cleaned.dropFirst().contains(where: \.isUppercase)
+            let isAllCaps = cleaned == cleaned.uppercased() && cleaned.contains(where: \.isLetter)
+            if hasUpperInside || isAllCaps || cleaned.count >= 7 {
+                prioritized.append(cleaned)
+            } else {
+                secondary.append(cleaned)
+            }
+        }
+
+        return Array((prioritized + secondary).prefix(90))
     }
 }

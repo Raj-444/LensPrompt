@@ -100,6 +100,14 @@ enum TextNormalizer {
         tokenize(text).map(\.normalized)
     }
 
+    private static let fillerTokens: Set<String> = ["uh", "um", "uhh", "umm", "erm", "hmm", "hm"]
+
+    static func normalizeTranscriptWords(_ text: String) -> [String] {
+        let words = normalizeWords(text)
+        let filtered = words.filter { !fillerTokens.contains($0) }
+        return filtered.isEmpty ? words : filtered
+    }
+
     static func normalizeWord(_ rawWord: String) -> [String] {
         let lower = rawWord
             .lowercased()
@@ -197,7 +205,7 @@ struct TextAlignmentService: Sendable {
 
     @discardableResult
     mutating func align(transcript: String) -> AlignmentResult {
-        let normalizedTranscript = TextNormalizer.normalizeWords(transcript)
+        let normalizedTranscript = TextNormalizer.normalizeTranscriptWords(transcript)
         return align(transcriptTokens: normalizedTranscript)
     }
 
@@ -229,11 +237,39 @@ struct TextAlignmentService: Sendable {
             searchRange: searchStart...searchEnd
         )
 
-        guard let decision = selectBestCandidate(
+        var decision = selectBestCandidate(
             from: candidates,
             queryLength: query.count,
             anchor: anchor
-        ) else {
+        )
+
+        // Real-world speech recovery: if the full rolling window got dragged down by an
+        // earlier misheard acronym or stumble, check a short 4-word recent tail strictly
+        // in the immediate forward window (anchor ... anchor + 8).
+        if decision == nil, query.count > 4 {
+            let shortTail = Array(query.suffix(4))
+            let tailStart = max(0, anchor - 1)
+            let tailEnd = min(scriptTokens.count - 1, anchor + 8)
+            if tailStart <= tailEnd {
+                let tailCandidates = evaluateCandidates(
+                    query: shortTail,
+                    searchRange: tailStart...tailEnd
+                )
+                let tailMinConfidence = max(configuration.minConfidence + 0.12, 0.62)
+                if let bestTail = tailCandidates
+                    .filter({ $0.endIndex >= anchor && $0.confidence >= tailMinConfidence })
+                    .max(by: { lhs, rhs in
+                        if abs(lhs.confidence - rhs.confidence) > 0.04 {
+                            return lhs.confidence < rhs.confidence
+                        }
+                        return abs(lhs.endIndex - anchor) > abs(rhs.endIndex - anchor)
+                    }) {
+                    decision = bestTail
+                }
+            }
+        }
+
+        guard let decision else {
             // Low confidence: hold current position.
             let bestRaw = candidates.map(\.confidence).max() ?? 0
             confidence = bestRaw
@@ -371,13 +407,24 @@ struct TextAlignmentService: Sendable {
         return farOrBackwardBest
     }
 
-    /// Fuzzy similarity in [0, 1] between two normalized words using Levenshtein distance.
+    /// Fuzzy similarity in [0, 1] between two normalized words using Levenshtein distance
+    /// plus common English plural/suffix stem handling for natural speech recognition.
     static func tokenSimilarity(_ a: String, _ b: String) -> Double {
         if a == b { return 1.0 }
         let lenA = a.count
         let lenB = b.count
         let maxLen = max(lenA, lenB)
         guard maxLen > 0 else { return 1.0 }
+
+        // Handle simple plural / tense stems (e.g. "mvp" vs "mvps", "user" vs "users", "launch" vs "launched").
+        if min(lenA, lenB) >= 3 {
+            if (a.hasPrefix(b) || b.hasPrefix(a)) && abs(lenA - lenB) <= 2 {
+                let suffix = lenA > lenB ? String(a.dropFirst(lenB)) : String(b.dropFirst(lenA))
+                if ["s", "es", "ed", "d", "er", "ly"].contains(suffix) {
+                    return 0.85
+                }
+            }
+        }
 
         // Quick rejection when length difference alone prevents reaching the similarity threshold.
         if abs(lenA - lenB) > max(2, maxLen / 2) {
@@ -387,7 +434,7 @@ struct TextAlignmentService: Sendable {
         let distance = levenshteinDistance(a, b)
         let ratio = 1.0 - (Double(distance) / Double(maxLen))
 
-        if maxLen >= 4, ratio >= 0.65 {
+        if maxLen >= 4, ratio >= 0.60 {
             return ratio
         }
         if maxLen == 3, distance == 1 {

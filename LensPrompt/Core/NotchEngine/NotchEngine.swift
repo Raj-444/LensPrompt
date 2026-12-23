@@ -79,6 +79,7 @@ final class NotchEngine {
             scrollEngine.setCustomSpeed(preferences.defaultCustomSpeed)
         }
         voiceTrackingEngine.updateAlignmentSensitivity(preferences.recognitionSensitivity)
+        voiceTrackingEngine.setSpeechBackend(preferences.speechBackend)
         voiceTrackingEngine.applyPreferredMicrophone(uid: preferences.selectedMicrophoneUID)
         handGestureEngine.updateConfiguration(preferences.handGestureConfiguration)
         moduleRegistry.setEnabled(preferences.handGesturesEnabled, for: .handGestures)
